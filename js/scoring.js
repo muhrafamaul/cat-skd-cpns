@@ -176,6 +176,74 @@
     };
   }
 
+  function evaluatePacing(questions, answers, questionDurations) {
+    var safeAnswers = answers || {};
+    var safeDurations = questionDurations || {};
+    var counts = { fast: 0, normal: 0, slow: 0, unvisitedInFast: 0 };
+    var items = [];
+
+    for (var i = 0; i < questions.length; i++) {
+      var q = questions[i];
+      var num = q.id || (i + 1);
+      var cat = q.category || getCategoryByNumber(num);
+      var userAns = safeAnswers[num] || null;
+      var rawSec = Number(safeDurations[num] || 0);
+      var sec = isNaN(rawSec) || rawSec < 0 ? 0 : Math.floor(rawSec);
+
+      var bucket;
+      if (sec <= 30) {
+        bucket = 'fast';
+        counts.fast++;
+        if (sec === 0 && !userAns) {
+          counts.unvisitedInFast++;
+        }
+      } else if (sec <= 90) {
+        bucket = 'normal';
+        counts.normal++;
+      } else {
+        bucket = 'slow';
+        counts.slow++;
+      }
+
+      var statusLabel = 'Kosong';
+      var statusKind = 'empty';
+      if (cat === 'TKP') {
+        if (userAns && q.scores && typeof q.scores[userAns] === 'number') {
+          var pts = q.scores[userAns];
+          statusLabel = 'Skor ' + pts + '/5';
+          statusKind = pts === 5 ? 'correct' : 'partial';
+        }
+      } else {
+        if (!userAns) {
+          statusLabel = 'Kosong';
+          statusKind = 'empty';
+        } else if (userAns === q.correctAnswer) {
+          statusLabel = 'Benar';
+          statusKind = 'correct';
+        } else {
+          statusLabel = 'Salah';
+          statusKind = 'wrong';
+        }
+      }
+
+      items.push({
+        id: num,
+        category: cat,
+        topic: q.topic || cat,
+        duration: sec,
+        bucket: bucket,
+        userAnswer: userAns,
+        statusLabel: statusLabel,
+        statusKind: statusKind
+      });
+    }
+
+    return {
+      counts: counts,
+      items: items
+    };
+  }
+
   function formatDurationWords(seconds) {
     var s = Math.max(0, Math.round(seconds || 0));
     var mins = Math.floor(s / 60);
@@ -198,6 +266,7 @@
     CONFIG: CONFIG,
     getCategoryByNumber: getCategoryByNumber,
     evaluateExam: evaluateExam,
+    evaluatePacing: evaluatePacing,
     formatDurationWords: formatDurationWords,
     formatTimerClock: formatTimerClock
   };

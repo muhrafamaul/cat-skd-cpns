@@ -10,11 +10,13 @@
   var DefaultQuestions = global.CatDefaultQuestions;
   var Parser = global.CatParser;
 
+  var PdfStore = global.CatPdfStore;
+
   var OPTION_KEYS = ['A', 'B', 'C', 'D', 'E'];
 
   // ==================== STATE APLIKASI ====================
   var appState = {
-    view: 'home', // 'home' | 'exam' | 'results' | 'review' | 'history'
+    view: 'home', // 'home' | 'tryout' | 'pdf' | 'history' | 'exam' | 'results' | 'review'
     defaultBank: [],
     customQuestions: [],
     activeDeck: [],
@@ -23,7 +25,11 @@
     timerId: null,
     pendingDeleteHistoryId: null,
     quoteIndex: -1,
-    isEditingTarget: false
+    pacingFilter: 'slow',
+    activePdfId: null,
+    activePdfObjectUrl: null,
+    cachedPdfs: [],
+    swReady: false
   };
 
   // ==================== UTILITAS DOM & FORMAT ====================
@@ -58,14 +64,34 @@
 
   function switchView(viewName) {
     appState.view = viewName;
-    var views = ['home', 'exam', 'results', 'review', 'history'];
-    for (var i = 0; i < views.length; i++) {
-      var el = $('view-' + views[i]);
+    var shellViews = ['home', 'tryout', 'pdf', 'history'];
+    var fullViews = ['exam', 'results', 'review'];
+    var shell = $('workspace-shell');
+    var inShell = shellViews.indexOf(viewName) !== -1;
+
+    if (shell) {
+      if (inShell) shell.classList.add('active');
+      else shell.classList.remove('active');
+    }
+
+    var allViews = shellViews.concat(fullViews);
+    for (var i = 0; i < allViews.length; i++) {
+      var el = $('view-' + allViews[i]);
       if (el) {
-        if (views[i] === viewName) el.classList.add('active');
+        if (allViews[i] === viewName) el.classList.add('active');
         else el.classList.remove('active');
       }
     }
+
+    if (inShell) {
+      var navBtns = document.querySelectorAll('[data-nav-view]');
+      for (var n = 0; n < navBtns.length; n++) {
+        var target = navBtns[n].getAttribute('data-nav-view');
+        if (target === viewName) navBtns[n].classList.add('active');
+        else navBtns[n].classList.remove('active');
+      }
+    }
+
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
@@ -258,9 +284,82 @@
     }
   }
 
+  function ensureExamPacingFields(exam, fallbackNow) {
+    if (!exam) return;
+    if (!exam.questionDurations || typeof exam.questionDurations !== 'object') {
+      exam.questionDurations = {};
+    }
+    if (!exam.questionDurationsMs || typeof exam.questionDurationsMs !== 'object') {
+      exam.questionDurationsMs = {};
+      var keys = Object.keys(exam.questionDurations);
+      for (var i = 0; i < keys.length; i++) {
+        exam.questionDurationsMs[keys[i]] = (Number(exam.questionDurations[keys[i]]) || 0) * 1000;
+      }
+    }
+    if (!exam.activeQuestionTickMs) {
+      exam.activeQuestionTickMs = fallbackNow || Date.now();
+    }
+  }
+
+  function flushActiveQuestionTime(nowMs) {
+    if (!appState.exam || appState.exam.status !== 'in_progress') return;
+    var now = nowMs || Date.now();
+    ensureExamPacingFields(appState.exam, now);
+
+    var effectiveNow = appState.exam.endAtMs ? Math.min(now, appState.exam.endAtMs) : now;
+    var deltaMs = Math.max(0, effectiveNow - appState.exam.activeQuestionTickMs);
+    var q = appState.exam.questions && appState.exam.questions[appState.exam.currentIndex];
+    if (q) {
+      var num = q.id || (appState.exam.currentIndex + 1);
+      var prevMs = Number(appState.exam.questionDurationsMs[num] || 0);
+      var nextMs = prevMs + deltaMs;
+      appState.exam.questionDurationsMs[num] = nextMs;
+      appState.exam.questionDurations[num] = Math.floor(nextMs / 1000);
+    }
+    appState.exam.activeQuestionTickMs = effectiveNow;
+  }
+
+  function updateQuestionPacingUI() {
+    if (!appState.exam || !appState.exam.questions) return;
+    var pill = $('q-pacing-pill');
+    var labelEl = $('q-pacing-label');
+    var timeEl = $('q-pacing-time');
+    if (!pill || !labelEl || !timeEl) return;
+
+    var q = appState.exam.questions[appState.exam.currentIndex];
+    var num = q ? (q.id || (appState.exam.currentIndex + 1)) : (appState.exam.currentIndex + 1);
+    var sec = Number((appState.exam.questionDurations && appState.exam.questionDurations[num]) || 0);
+
+    timeEl.textContent = Scoring.formatTimerClock(sec);
+
+    if (sec <= 60) {
+      pill.className = 'pacing-pill pacing-neutral';
+      labelEl.textContent = 'Durasi soal';
+    } else if (sec <= 90) {
+      pill.className = 'pacing-pill pacing-warn';
+      labelEl.textContent = 'Mulai perhatikan waktu';
+    } else {
+      pill.className = 'pacing-pill pacing-danger';
+      labelEl.textContent = 'Lewat 90 dtk · Tandai ragu & lompat';
+    }
+  }
+
+  function navigateToQuestionIndex(nextIndex) {
+    if (!appState.exam || !appState.exam.questions) return;
+    if (nextIndex < 0 || nextIndex >= appState.exam.questions.length) return;
+    var now = Date.now();
+    flushActiveQuestionTime(now);
+    appState.exam.currentIndex = nextIndex;
+    appState.exam.activeQuestionTickMs = now;
+    persistExamState();
+    renderActiveQuestion();
+    updateNavStatsAndTiles();
+  }
+
   function startTimerLoop() {
     stopTimer();
     updateTimerUI();
+    updateQuestionPacingUI();
 
     appState.timerId = setInterval(function () {
       if (!appState.exam || appState.exam.status !== 'in_progress') {
@@ -269,9 +368,11 @@
       }
 
       var now = Date.now();
+      flushActiveQuestionTime(now);
       var rem = Math.max(0, Math.ceil((appState.exam.endAtMs - now) / 1000));
       appState.exam.remainingSeconds = rem;
       updateTimerUI();
+      updateQuestionPacingUI();
       persistExamState();
 
       if (rem <= 0) {
@@ -298,6 +399,9 @@
       currentIndex: 0,
       answers: {},
       flags: {},
+      questionDurations: {},
+      questionDurationsMs: {},
+      activeQuestionTickMs: now,
       totalSeconds: totalSeconds,
       remainingSeconds: totalSeconds,
       startedAtMs: now,
@@ -323,7 +427,9 @@
       var now = Date.now();
       var rem = saved.endAtMs ? Math.max(0, Math.ceil((saved.endAtMs - now) / 1000)) : saved.remainingSeconds;
       saved.remainingSeconds = rem;
+      ensureExamPacingFields(saved, now);
       appState.exam = saved;
+      flushActiveQuestionTime(now);
 
       if (rem <= 0) {
         finishExam(true);
@@ -378,10 +484,7 @@
           btn.textContent = String(qNum);
           btn.setAttribute('aria-label', 'Lompat ke soal nomor ' + qNum);
           btn.addEventListener('click', function () {
-            appState.exam.currentIndex = qNum - 1;
-            persistExamState();
-            renderActiveQuestion();
-            updateNavStatsAndTiles();
+            navigateToQuestionIndex(qNum - 1);
             closeMobileNav();
           });
           grid.appendChild(btn);
@@ -466,6 +569,7 @@
       statusPill.textContent = 'Belum Dijawab';
       statusPill.className = 'status-pill status-empty';
     }
+    updateQuestionPacingUI();
 
     // Update Teks & Media Soal
     $('q-text-container').innerHTML = formatParagraphsHtml(q.question);
@@ -577,6 +681,7 @@
 
   function finishExam(timedOut) {
     if (!appState.exam) return;
+    flushActiveQuestionTime(Date.now());
     stopTimer();
     closeModal('modal-finish');
 
@@ -612,6 +717,7 @@
       usedSeconds: usedSeconds,
       answers: JSON.parse(JSON.stringify(appState.exam.answers || {})),
       flags: JSON.parse(JSON.stringify(appState.exam.flags || {})),
+      questionDurations: JSON.parse(JSON.stringify(appState.exam.questionDurations || {})),
       customQuestionsSnapshot: JSON.parse(JSON.stringify(appState.exam.customQuestionsSnapshot || [])),
       summary: {
         totalScore: result.totalScore,
@@ -632,7 +738,7 @@
       Storage.bumpTryOutSequence(appState.exam.autoSeqNum);
     }
 
-    refreshHomeHistoryMeta();
+    refreshHomeMeta();
     persistExamState();
     renderResultsView();
   }
@@ -747,7 +853,150 @@
       grid.appendChild(card);
     }
 
+    renderPacingEvaluation();
     switchView('results');
+  }
+
+  function renderPacingEvaluation() {
+    var card = $('pacing-guard-card');
+    if (!card || !appState.exam) return;
+
+    var legacyEl = $('pacing-legacy-note');
+    var bodyEl = $('pacing-eval-body');
+    var captionEl = $('pacing-eval-caption');
+    var hasPacing = Boolean(appState.exam.questionDurations);
+
+    if (!hasPacing) {
+      legacyEl.classList.remove('hidden');
+      bodyEl.classList.add('hidden');
+      captionEl.textContent = '';
+      return;
+    }
+
+    legacyEl.classList.add('hidden');
+    bodyEl.classList.remove('hidden');
+
+    var pacing = Scoring.evaluatePacing(
+      appState.exam.questions,
+      appState.exam.answers,
+      appState.exam.questionDurations
+    );
+
+    appState.exam._lastPacingEval = pacing;
+
+    $('pacing-count-fast').textContent = pacing.counts.fast + ' soal';
+    $('pacing-count-normal').textContent = pacing.counts.normal + ' soal';
+    $('pacing-count-slow').textContent = pacing.counts.slow + ' soal';
+
+    $('pacing-tab-count-slow').textContent = String(pacing.counts.slow);
+    $('pacing-tab-count-normal').textContent = String(pacing.counts.normal);
+    $('pacing-tab-count-fast').textContent = String(pacing.counts.fast);
+
+    var fastNoteEl = $('pacing-fast-note');
+    if (pacing.counts.unvisitedInFast > 0) {
+      fastNoteEl.textContent = 'Termasuk ' + pacing.counts.unvisitedInFast + ' soal belum dibuka (00:00).';
+      fastNoteEl.classList.remove('hidden');
+    } else {
+      fastNoteEl.classList.add('hidden');
+    }
+
+    captionEl.textContent = 'Total ' + pacing.items.length + ' soal diklasifikasikan berdasarkan akumulasi durasi';
+
+    renderPacingFilteredTable();
+  }
+
+  function renderPacingFilteredTable() {
+    if (!appState.exam || !appState.exam._lastPacingEval) return;
+    var pacing = appState.exam._lastPacingEval;
+    var activeBucket = appState.pacingFilter || 'slow';
+
+    var tabs = document.querySelectorAll('[data-pacing-filter]');
+    for (var t = 0; t < tabs.length; t++) {
+      var val = tabs[t].getAttribute('data-pacing-filter');
+      if (val === activeBucket) tabs[t].classList.add('active');
+      else tabs[t].classList.remove('active');
+    }
+
+    var cards = document.querySelectorAll('[data-pacing-card]');
+    for (var c = 0; c < cards.length; c++) {
+      var cVal = cards[c].getAttribute('data-pacing-card');
+      if (cVal === activeBucket) cards[c].classList.add('active');
+      else cards[c].classList.remove('active');
+    }
+
+    var filtered = pacing.items.filter(function (item) {
+      return item.bucket === activeBucket;
+    });
+
+    // Urutkan: Terlama dari durasi tertinggi; Normal dari durasi tertinggi; Tercepat dahulukan yang sempat dibuka/dijawab
+    filtered.sort(function (a, b) {
+      if (activeBucket === 'fast') {
+        var aTouched = (a.duration > 0 || a.userAnswer) ? 1 : 0;
+        var bTouched = (b.duration > 0 || b.userAnswer) ? 1 : 0;
+        if (aTouched !== bTouched) return bTouched - aTouched;
+        return a.id - b.id;
+      }
+      if (b.duration !== a.duration) return b.duration - a.duration;
+      return a.id - b.id;
+    });
+
+    var bucketTitleMap = {
+      slow: 'Terlama (> 90 detik)',
+      normal: 'Normal (31–90 detik)',
+      fast: 'Tercepat (<= 30 detik)'
+    };
+    $('pacing-filter-meta').textContent =
+      'Menampilkan ' + filtered.length + ' soal pada kategori ' + bucketTitleMap[activeBucket];
+
+    var emptyEl = $('pacing-empty-note');
+    var tableWrap = $('pacing-table-wrap');
+    var tbody = $('pacing-table-tbody');
+    tbody.innerHTML = '';
+
+    if (filtered.length === 0) {
+      emptyEl.textContent = 'Tidak ada soal pada kategori ' + bucketTitleMap[activeBucket] + '.';
+      emptyEl.classList.remove('hidden');
+      tableWrap.classList.add('hidden');
+      return;
+    }
+
+    emptyEl.classList.add('hidden');
+    tableWrap.classList.remove('hidden');
+
+    for (var i = 0; i < filtered.length; i++) {
+      (function (item) {
+        var tr = document.createElement('tr');
+
+        var statusClass = 'ps-empty';
+        if (item.statusKind === 'correct') statusClass = 'ps-correct';
+        else if (item.statusKind === 'wrong') statusClass = 'ps-wrong';
+        else if (item.statusKind === 'partial') statusClass = 'ps-partial';
+
+        tr.innerHTML =
+          '<td><strong>No. ' + item.id + '</strong></td>' +
+          '<td><span class="pill pill-' + item.category.toLowerCase() + '">' + item.category + '</span></td>' +
+          '<td><span class="pacing-dur-mono">' + Scoring.formatTimerClock(item.duration) + '</span></td>' +
+          '<td><span class="pacing-status-chip ' + statusClass + '">' + escapeHtml(item.statusLabel) + '</span></td>';
+
+        var actionTd = document.createElement('td');
+        var jumpBtn = document.createElement('button');
+        jumpBtn.type = 'button';
+        jumpBtn.className = 'btn btn-sm btn-outline';
+        jumpBtn.textContent = 'Lihat Pembahasan';
+        jumpBtn.addEventListener('click', function () {
+          $('filter-subtest').value = 'ALL';
+          $('filter-condition').value = 'ALL';
+          renderReviewView();
+          var targetCard = $('review-q-' + item.id);
+          if (targetCard) {
+            targetCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        });
+        actionTd.appendChild(jumpBtn);
+        tr.appendChild(actionTd);
+        tbody.appendChild(tr);
+      })(filtered[i]);
+    }
   }
 
   // ==================== HALAMAN REVIEW & PEMBAHASAN ====================
@@ -978,6 +1227,7 @@
       remainingSeconds: Math.max(0, Scoring.CONFIG.EXAM_DURATION_SECONDS - (found.usedSeconds || 0)),
       answers: found.answers || {},
       flags: found.flags || {},
+      questionDurations: found.questionDurations || null,
       questions: rebuiltQuestions,
       result: result,
       isHistoryView: true
@@ -1273,129 +1523,625 @@
 
   function renderCountdownBanner(forceNewQuote) {
     var target = Storage.loadExamTarget();
-    var history = Storage.loadHistory();
-    var section = $('countdown-section');
-    var displayPanel = $('countdown-display-panel');
-    var formPanel = $('countdown-form-panel');
-    if (!section || !displayPanel || !formPanel) return;
+    var modalStatus = $('countdown-modal-status');
+    var clearBtn = $('btn-clear-target');
+    var kpiDaysEl = $('kpi-days-left');
+    var kpiPillEl = $('kpi-target-date-pill');
+    var kpiSubEl = $('kpi-days-left-sub');
+    var dashBtnLabel = $('dash-countdown-btn-label');
 
-    // Hitung progress latihan dari Riwayat Try Out
-    var totalTo = history.length;
-    var passedTo = 0;
-    var bestTo = 0;
-    for (var i = 0; i < history.length; i++) {
-      var s = history[i].summary || {};
-      if (s.allPassed && s.twkPassed && s.tiuPassed && s.tkpPassed) passedTo++;
-      if (Number(s.totalScore || 0) > bestTo) bestTo = Number(s.totalScore || 0);
-    }
-
-    $('countdown-setup-count').textContent = totalTo + ' sesi';
-    $('countdown-progress-text').innerHTML =
-      'Kamu sudah menyelesaikan <strong>' + totalTo + ' sesi Try Out</strong> menjelang hari ujian.';
-    $('countdown-progress-sub').textContent = totalTo > 0
-      ? 'Skor tertinggi: ' + bestTo + ' / 550 • Lulus PG: ' + passedTo + ' kali'
-      : 'Belum ada sesi selesai. Mulai simulasi pertama Anda!';
-
-    var showForm = !target || appState.isEditingTarget;
-    if (showForm) {
-      displayPanel.classList.add('hidden');
-      formPanel.classList.remove('hidden');
-      section.className = 'card countdown-card';
-
-      if (target) {
-        $('input-target-date').value = target.date || '';
-        $('input-target-agency').value = target.agency || '';
-        $('btn-cancel-target').classList.remove('hidden');
-        $('btn-clear-target').classList.remove('hidden');
-      } else {
-        $('btn-cancel-target').classList.add('hidden');
-        $('btn-clear-target').classList.add('hidden');
+    if (!target) {
+      if (modalStatus) modalStatus.classList.add('hidden');
+      if (clearBtn) clearBtn.classList.add('hidden');
+      if (kpiDaysEl) kpiDaysEl.textContent = 'Belum Diatur';
+      if (kpiPillEl) {
+        kpiPillEl.textContent = 'Atur Target';
+        kpiPillEl.className = 'pastel-pill pill-pastel-mint';
       }
+      if (kpiSubEl) kpiSubEl.textContent = 'Klik untuk atur target tanggal SKD';
+      if (dashBtnLabel) dashBtnLabel.textContent = 'Countdown Ujian';
       return;
     }
-
-    formPanel.classList.add('hidden');
-    displayPanel.classList.remove('hidden');
 
     var targetDate = parseYmdLocal(target.date);
-    if (!targetDate) {
-      appState.isEditingTarget = true;
-      renderCountdownBanner();
-      return;
-    }
+    if (!targetDate) return;
+
+    if ($('input-target-date')) $('input-target-date').value = target.date || '';
+    if ($('input-target-agency')) $('input-target-agency').value = target.agency || '';
+    if (clearBtn) clearBtn.classList.remove('hidden');
+    if (modalStatus) modalStatus.classList.remove('hidden');
 
     var today = getTodayLocalMidnight();
     var diffDays = Math.round((targetDate.getTime() - today.getTime()) / 86400000);
+    var fullDateStr = formatFullIndoDate(targetDate);
+    var shortDateStr = targetDate.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
 
-    var phaseBadge = $('countdown-phase-badge');
-    var headlineEl = $('countdown-headline');
-    var sublineEl = $('countdown-subline');
-    var expiredActions = $('countdown-expired-actions');
-    var agencyBadge = $('countdown-agency-badge');
+    if (kpiPillEl) kpiPillEl.textContent = shortDateStr;
 
-    if (target.agency) {
-      agencyBadge.textContent = 'Target: ' + target.agency;
-      agencyBadge.classList.remove('hidden');
-    } else {
-      agencyBadge.classList.add('hidden');
-    }
-
-    $('countdown-date-label').textContent = formatFullIndoDate(targetDate);
-
-    section.className = 'card countdown-card';
-    expiredActions.classList.add('hidden');
-
+    var modalHeadline = '';
     if (diffDays > 0) {
-      headlineEl.textContent = 'H-' + diffDays + ' Menuju Ujian SKD';
-      sublineEl.textContent = 'Tinggal ' + diffDays + ' Hari Lagi!';
-
-      if (diffDays > 30) {
-        phaseBadge.textContent = 'Fase Membangun Kebiasaan';
-        phaseBadge.className = 'pill pill-blue';
-      } else if (diffDays >= 14) {
-        phaseBadge.textContent = 'Fase Pemantapan';
-        phaseBadge.className = 'pill pill-tiu';
-      } else if (diffDays >= 7) {
-        phaseBadge.textContent = 'Fase Penguatan Evaluasi';
-        phaseBadge.className = 'pill pill-tkp';
-        section.classList.add('state-urgent');
-      } else {
-        phaseBadge.textContent = 'Fase Menjaga Ketenangan (<7 Hari)';
-        phaseBadge.className = 'pill';
-        phaseBadge.style.background = '#fef3c7';
-        phaseBadge.style.color = '#92400e';
-        section.classList.add('state-urgent');
-      }
+      modalHeadline = 'H-' + diffDays + ' Menuju Ujian SKD (' + diffDays + ' hari lagi)';
+      if (kpiDaysEl) kpiDaysEl.textContent = 'H-' + diffDays;
+      if (dashBtnLabel) dashBtnLabel.textContent = 'H-' + diffDays + ' · ' + shortDateStr;
+      if (kpiPillEl) kpiPillEl.className = diffDays < 7 ? 'pastel-pill pill-pastel-amber' : 'pastel-pill pill-pastel-mint';
+      if (kpiSubEl) kpiSubEl.textContent = target.agency ? ('Target: ' + target.agency) : 'Menuju hari ujian SKD';
     } else if (diffDays === 0) {
-      section.classList.add('state-hari-h');
-      phaseBadge.textContent = 'Hari H Ujian!';
-      phaseBadge.className = 'pill pill-green';
-      headlineEl.textContent = 'Hari Ini Ujian SKD!';
-      sublineEl.textContent = 'Hari Ini Ujian SKD! Tetap tenang, fokus, dan berikan yang terbaik!';
+      modalHeadline = 'Hari Ini Ujian SKD! Tetap tenang & fokus!';
+      if (kpiDaysEl) kpiDaysEl.textContent = 'Hari H!';
+      if (dashBtnLabel) dashBtnLabel.textContent = 'Hari H Ujian!';
+      if (kpiPillEl) kpiPillEl.className = 'pastel-pill pill-pastel-mint';
+      if (kpiSubEl) kpiSubEl.textContent = target.agency ? ('Target: ' + target.agency) : 'Semoga sukses & lulus PG!';
     } else {
       var passedDays = Math.abs(diffDays);
-      section.classList.add('state-expired');
-      phaseBadge.textContent = 'Jadwal Terlewati';
-      phaseBadge.className = 'pill';
-      phaseBadge.style.background = '#fee2e2';
-      phaseBadge.style.color = '#b91c1c';
-      headlineEl.textContent = 'Target Terlewat (' + passedDays + ' Hari Lalu)';
-      sublineEl.textContent = 'Atur ulang target tanggal ujian baru Anda.';
-      expiredActions.classList.remove('hidden');
+      modalHeadline = 'Jadwal Terlewat (' + passedDays + ' hari lalu)';
+      if (kpiDaysEl) kpiDaysEl.textContent = 'Terlewat';
+      if (dashBtnLabel) dashBtnLabel.textContent = 'Atur Target Baru';
+      if (kpiPillEl) kpiPillEl.className = 'pastel-pill pill-pastel-coral';
+      if (kpiSubEl) kpiSubEl.textContent = 'Klik untuk atur target tanggal baru';
     }
 
-    if (diffDays >= 7) {
-      phaseBadge.style.background = '';
-      phaseBadge.style.color = '';
+    if ($('countdown-modal-days')) $('countdown-modal-days').textContent = modalHeadline;
+    if ($('countdown-modal-date')) {
+      $('countdown-modal-date').textContent =
+        fullDateStr + (target.agency ? ' • ' + target.agency : '');
     }
 
     var bucket = getMotivationBucket(diffDays);
-    $('countdown-quote-text').textContent = '“' + pickQuoteForBucket(bucket, Boolean(forceNewQuote)) + '”';
+    if ($('countdown-quote-text')) {
+      $('countdown-quote-text').textContent = '“' + pickQuoteForBucket(bucket, Boolean(forceNewQuote)) + '”';
+    }
+  }
+
+  // ==================== DASHBOARD MODERN: KPI, JADWAL, FOKUS, TABEL ====================
+  function updatePwaAndDateStatus() {
+    var todayEl = $('topbar-today-date');
+    var statusTextEl = $('pwa-status-text');
+    var dotEl = $('pwa-status-dot');
+    if (todayEl) {
+      try {
+        todayEl.textContent = new Intl.DateTimeFormat('id-ID', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric'
+        }).format(new Date());
+      } catch (e) {
+        todayEl.textContent = new Date().toLocaleDateString();
+      }
+    }
+    var online = typeof navigator !== 'undefined' ? navigator.onLine : true;
+    if (statusTextEl && dotEl) {
+      if (online) {
+        dotEl.classList.remove('offline');
+        statusTextEl.textContent = appState.swReady ? 'Online • PWA Siap' : 'Online';
+      } else {
+        dotEl.classList.add('offline');
+        statusTextEl.textContent = 'Mode Offline';
+      }
+    }
+  }
+
+  function computePacingSummaryForEntry(entry) {
+    if (!entry || !entry.questionDurations) return null;
+    var deck = entry.questions && entry.questions.length
+      ? entry.questions
+      : Parser.buildExamDeck(entry.customQuestionsSnapshot || [], appState.defaultBank).deck;
+    return Scoring.evaluatePacing(deck, entry.answers || {}, entry.questionDurations);
+  }
+
+  function renderDashboard() {
+    updatePwaAndDateStatus();
+    renderCountdownBanner(false);
+
+    var history = Storage.loadHistory();
+    var latest = history.length > 0 ? history[0] : null;
+    var prev = history.length > 1 ? history[1] : null;
+
+    // KPI 1: Skor Try Out Terakhir
+    var kpiScoreEl = $('kpi-last-score');
+    var kpiDeltaEl = $('kpi-score-delta');
+    var kpiScoreSubEl = $('kpi-last-score-sub');
+    if (latest) {
+      var latestScore = Number((latest.summary && latest.summary.totalScore) || 0);
+      kpiScoreEl.textContent = String(latestScore);
+      kpiScoreSubEl.textContent = 'dari 550 • ' + (latest.tryOutName || 'Sesi Terakhir');
+      if (prev) {
+        var prevScore = Number((prev.summary && prev.summary.totalScore) || 0);
+        var diff = latestScore - prevScore;
+        if (diff > 0) {
+          kpiDeltaEl.textContent = '+' + diff + ' pts';
+          kpiDeltaEl.className = 'pastel-pill pill-pastel-mint';
+        } else if (diff < 0) {
+          kpiDeltaEl.textContent = diff + ' pts';
+          kpiDeltaEl.className = 'pastel-pill pill-pastel-coral';
+        } else {
+          kpiDeltaEl.textContent = '0 pts';
+          kpiDeltaEl.className = 'pastel-pill pill-pastel-blue';
+        }
+      } else {
+        var mLatest = buildHistorySummaryModel(latest);
+        kpiDeltaEl.textContent = mLatest.allPassed ? 'Lulus PG' : 'Perlu Evaluasi';
+        kpiDeltaEl.className = mLatest.allPassed ? 'pastel-pill pill-pastel-mint' : 'pastel-pill pill-pastel-amber';
+      }
+    } else {
+      kpiScoreEl.textContent = '—';
+      kpiDeltaEl.textContent = 'Maks 550';
+      kpiDeltaEl.className = 'pastel-pill pill-pastel-blue';
+      kpiScoreSubEl.textContent = 'Belum ada sesi Try Out';
+    }
+
+    // KPI 3 + Focus Cards 2 & 3 (Pacing Guard)
+    var kpiAvgEl = $('kpi-avg-duration');
+    var kpiSlowPillEl = $('kpi-slow-count-pill');
+    var kpiAvgSubEl = $('kpi-avg-duration-sub');
+    var focusSlowBadge = $('focus-slow-badge');
+    var focusSlowDesc = $('focus-slow-desc');
+    var focusSlowMeta = $('focus-slow-meta');
+    var focusRhythmBreakdown = $('focus-rhythm-breakdown');
+    var focusRhythmBadge = $('focus-rhythm-badge');
+
+    if (latest) {
+      var ansCount = latest.answers ? Object.keys(latest.answers).length : 0;
+      var usedSec = Number(latest.usedSeconds || 0);
+      var avgSec = ansCount > 0 ? Math.round(usedSec / ansCount) : Math.round(usedSec / 110);
+      kpiAvgEl.textContent = avgSec + ' dtk';
+      kpiAvgSubEl.textContent = 'Sesi ' + (latest.tryOutName || 'Terakhir');
+
+      var pacing = computePacingSummaryForEntry(latest);
+      if (pacing) {
+        kpiSlowPillEl.textContent = 'Terlama: ' + pacing.counts.slow;
+        kpiSlowPillEl.className = pacing.counts.slow > 0 ? 'pastel-pill pill-pastel-coral' : 'pastel-pill pill-pastel-mint';
+        focusSlowBadge.textContent = pacing.counts.slow + ' soal';
+
+        var slowItems = pacing.items.filter(function (it) { return it.bucket === 'slow'; });
+        slowItems.sort(function (a, b) { return b.duration - a.duration; });
+        if (slowItems.length > 0) {
+          focusSlowDesc.textContent =
+            slowItems.length + ' soal melewati 90 detik pada ' + latest.tryOutName +
+            '. Terlama: No. ' + slowItems[0].id + ' (' + Scoring.formatTimerClock(slowItems[0].duration) + ').';
+          focusSlowMeta.textContent = slowItems[0].category + ' • ' + slowItems[0].statusLabel;
+        } else {
+          focusSlowDesc.textContent =
+            'Bagus! Tidak ada soal yang melewati 90 detik pada ' + latest.tryOutName + '.';
+          focusSlowMeta.textContent = 'Ritme terjaga';
+        }
+
+        focusRhythmBadge.textContent = latest.tryOutName;
+        focusRhythmBreakdown.innerHTML =
+          '<span>Tercepat: <strong>' + pacing.counts.fast + '</strong> &bull; ' +
+          'Normal: <strong>' + pacing.counts.normal + '</strong> &bull; ' +
+          'Terlama: <strong>' + pacing.counts.slow + '</strong></span>';
+      } else {
+        kpiSlowPillEl.textContent = 'Data lama';
+        kpiSlowPillEl.className = 'pastel-pill pill-pastel-blue';
+        focusSlowBadge.textContent = '—';
+        focusSlowDesc.textContent = 'Sesi terakhir belum memiliki rekaman durasi per soal.';
+        focusSlowMeta.textContent = 'Mulai Try Out baru';
+        focusRhythmBreakdown.innerHTML = '<span>Tercepat: 0 &bull; Normal: 0 &bull; Terlama: 0</span>';
+      }
+    } else {
+      kpiAvgEl.textContent = '—';
+      kpiSlowPillEl.textContent = 'Terlama: 0';
+      kpiSlowPillEl.className = 'pastel-pill pill-pastel-coral';
+      kpiAvgSubEl.textContent = 'Pacing Guard sesi terakhir';
+      focusSlowBadge.textContent = '0 soal';
+      focusSlowDesc.textContent = 'Selesaikan satu sesi Try Out untuk melacak soal yang paling menyita waktu.';
+      focusSlowMeta.textContent = 'Pacing Guard';
+      focusRhythmBadge.textContent = 'SKD 100 mnt';
+      focusRhythmBreakdown.innerHTML = '<span>Tercepat: 0 &bull; Normal: 0 &bull; Terlama: 0</span>';
+    }
+
+    // KPI 4 + Focus Card 1 (Materi PDF dari IndexedDB)
+    refreshDashboardPdfWidgets();
+
+    // Jadwal & Agenda Belajar + Tabel Riwayat Terbaru
+    renderStudyScheduleMatrix();
+    renderRecentHistoryTable(history);
+  }
+
+  function refreshDashboardPdfWidgets() {
+    if (!PdfStore) return;
+    PdfStore.listPdfs().then(function (pdfs) {
+      appState.cachedPdfs = pdfs || [];
+      var countEl = $('kpi-pdf-count');
+      var subEl = $('kpi-pdf-sub');
+      if (countEl) countEl.textContent = String(appState.cachedPdfs.length);
+      if (subEl) {
+        subEl.textContent = appState.cachedPdfs.length > 0
+          ? appState.cachedPdfs.length + ' file siap dibaca offline'
+          : 'Klik untuk unggah modul PDF';
+      }
+
+      var focusBadge = $('focus-pdf-badge');
+      var focusDesc = $('focus-pdf-desc');
+      var focusPage = $('focus-pdf-page');
+      if (appState.cachedPdfs.length > 0) {
+        var latestPdf = appState.cachedPdfs[0];
+        if (focusBadge) focusBadge.textContent = latestPdf.category || 'PDF';
+        if (focusDesc) focusDesc.textContent = latestPdf.name;
+        if (focusPage) focusPage.textContent = 'Halaman terakhir: Hal. ' + (latestPdf.lastPage || 1);
+      } else {
+        if (focusBadge) focusBadge.textContent = 'Pustaka';
+        if (focusDesc) focusDesc.textContent = 'Belum ada materi PDF tersimpan. Unggah modul PDF untuk belajar offline.';
+        if (focusPage) focusPage.textContent = 'Halaman: —';
+      }
+    }).catch(function (err) {
+      console.warn('Gagal memuat daftar PDF:', err);
+    });
+  }
+
+  function renderStudyScheduleMatrix() {
+    var tbody = $('schedule-matrix-body');
+    if (!tbody) return;
+    var items = Storage.loadStudySchedule();
+
+    var tracks = [
+      { code: 'TWK', label: 'TWK', sub: 'Wawasan Kebangsaan', avClass: 'av-twk', color: 'purple' },
+      { code: 'TIU', label: 'TIU', sub: 'Intelegensia Umum', avClass: 'av-tiu', color: 'amber' },
+      { code: 'TKP', label: 'TKP', sub: 'Karakteristik Pribadi', avClass: 'av-tkp', color: 'coral' },
+      { code: 'TO', label: 'Try Out', sub: 'Simulasi & Review', avClass: 'av-to', color: 'mint' }
+    ];
+
+    tbody.innerHTML = '';
+
+    for (var t = 0; t < tracks.length; t++) {
+      var tr = document.createElement('tr');
+      var track = tracks[t];
+
+      var nameTd = document.createElement('td');
+      nameTd.className = 'track-name-cell';
+      nameTd.innerHTML =
+        '<div class="track-badge-row">' +
+          '<span class="track-avatar ' + track.avClass + '">' + track.label.slice(0, 3) + '</span>' +
+          '<div class="track-meta"><strong>' + track.label + '</strong><span>' + track.sub + '</span></div>' +
+        '</div>';
+      tr.appendChild(nameTd);
+
+      var trackItems = items.filter(function (it) { return it.track === track.code; });
+      var d = 0;
+      while (d < 7) {
+        var matched = null;
+        for (var m = 0; m < trackItems.length; m++) {
+          if (Number(trackItems[m].dayIdx) === d) {
+            matched = trackItems[m];
+            break;
+          }
+        }
+
+        if (matched) {
+          var span = Math.min(Number(matched.span || 1), 7 - d);
+          var td = document.createElement('td');
+          td.colSpan = span;
+
+          var pill = document.createElement('div');
+          var colorClass = 'ev-' + (matched.color || track.color || 'purple');
+          pill.className = 'schedule-event-pill ' + colorClass;
+          pill.innerHTML =
+            '<span>' + escapeHtml(matched.title) + '</span>' +
+            '<span class="ev-status-chip">' + escapeHtml(matched.status || 'Terjadwal') + '</span>';
+          (function (evItem) {
+            pill.addEventListener('click', function () {
+              openScheduleModal(evItem, evItem.track, evItem.dayIdx);
+            });
+          })(matched);
+
+          td.appendChild(pill);
+          tr.appendChild(td);
+          d += span;
+        } else {
+          var emptyTd = document.createElement('td');
+          emptyTd.className = 'schedule-slot-cell';
+          emptyTd.title = 'Klik untuk tambah agenda ' + track.label;
+          (function (trackCode, dayIndex) {
+            emptyTd.addEventListener('click', function () {
+              openScheduleModal(null, trackCode, dayIndex);
+            });
+          })(track.code, d);
+          tr.appendChild(emptyTd);
+          d++;
+        }
+      }
+
+      tbody.appendChild(tr);
+    }
+  }
+
+  function openScheduleModal(existingItem, presetTrack, presetDay) {
+    var editIdEl = $('schedule-edit-id');
+    var trackEl = $('schedule-track');
+    var dayEl = $('schedule-day');
+    var titleEl = $('schedule-title');
+    var statusEl = $('schedule-status');
+    var spanEl = $('schedule-span');
+    var delBtn = $('btn-delete-schedule');
+
+    if (existingItem) {
+      editIdEl.value = existingItem.id;
+      trackEl.value = existingItem.track || 'TWK';
+      dayEl.value = String(existingItem.dayIdx || 0);
+      titleEl.value = existingItem.title || '';
+      statusEl.value = existingItem.status || 'Terjadwal';
+      spanEl.value = String(existingItem.span || 2);
+      delBtn.classList.remove('hidden');
+    } else {
+      editIdEl.value = '';
+      trackEl.value = presetTrack || 'TWK';
+      dayEl.value = String(presetDay !== undefined ? presetDay : 0);
+      titleEl.value = '';
+      statusEl.value = 'Terjadwal';
+      spanEl.value = '2';
+      delBtn.classList.add('hidden');
+    }
+    openModal('modal-schedule');
+  }
+
+  function renderRecentHistoryTable(historyList) {
+    var emptyEl = $('dash-recent-empty');
+    var wrapEl = $('dash-recent-table-wrap');
+    var tbody = $('dash-recent-tbody');
+    if (!tbody || !emptyEl || !wrapEl) return;
+
+    tbody.innerHTML = '';
+    if (!historyList || historyList.length === 0) {
+      emptyEl.classList.remove('hidden');
+      wrapEl.classList.add('hidden');
+      return;
+    }
+
+    emptyEl.classList.add('hidden');
+    wrapEl.classList.remove('hidden');
+
+    var limit = Math.min(5, historyList.length);
+    for (var i = 0; i < limit; i++) {
+      (function (entry) {
+        var model = buildHistorySummaryModel(entry);
+        var pacing = computePacingSummaryForEntry(entry);
+        var rhythmHtml = pacing
+          ? '<div class="modern-rhythm-pills">' +
+              '<span class="pastel-pill pill-pastel-blue" title="Tercepat (<=30 dtk)">Cepat ' + pacing.counts.fast + '</span>' +
+              '<span class="pastel-pill pill-pastel-mint" title="Normal (31-90 dtk)">Normal ' + pacing.counts.normal + '</span>' +
+              '<span class="pastel-pill pill-pastel-coral" title="Terlama (>90 dtk)">Lama ' + pacing.counts.slow + '</span>' +
+            '</div>'
+          : '<span class="muted-text" style="margin:0;">&mdash;</span>';
+
+        var statusHtml = model.allPassed
+          ? '<span class="pastel-pill pill-pastel-mint">LULUS PG</span>'
+          : '<span class="pastel-pill pill-pastel-coral">TIDAK LULUS</span>';
+
+        var tr = document.createElement('tr');
+        tr.innerHTML =
+          '<td class="modern-row-title">' +
+            '<strong>' + escapeHtml(entry.tryOutName) + '</strong>' +
+            '<span>' + escapeHtml(formatDateTimeId(entry.finishedAtMs)) + '</span>' +
+          '</td>' +
+          '<td>' +
+            '<strong>' + model.totalScore + ' / 550</strong>' +
+            '<div style="font-size:12px;color:#71717a;">TWK ' + model.twkScore + ' &bull; TIU ' + model.tiuScore + ' &bull; TKP ' + model.tkpScore + '</div>' +
+          '</td>' +
+          '<td>' + rhythmHtml + '</td>' +
+          '<td>' + statusHtml + '</td>';
+
+        var actTd = document.createElement('td');
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-sm btn-surface btn-pill';
+        btn.textContent = 'Lihat Detail';
+        btn.addEventListener('click', function () {
+          openHistoryEntry(entry.id);
+        });
+        actTd.appendChild(btn);
+        tr.appendChild(actTd);
+        tbody.appendChild(tr);
+      })(historyList[i]);
+    }
+  }
+
+  // ==================== PUSTAKA MATERI PDF (INDEXEDDB) ====================
+  function formatBytes(bytes) {
+    var b = Number(bytes || 0);
+    if (b < 1024) return b + ' B';
+    if (b < 1024 * 1024) return Math.round(b / 1024) + ' KB';
+    return (b / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+
+  function showPdfFeedback(msg, isError) {
+    var box = $('pdf-feedback');
+    if (!box) return;
+    box.textContent = msg;
+    box.className = 'feedback-banner ' + (isError ? 'feedback-error' : 'feedback-success');
+    box.classList.remove('hidden');
+  }
+
+  function renderPdfLibrary(autoOpenId) {
+    if (!PdfStore) return;
+    PdfStore.listPdfs().then(function (list) {
+      appState.cachedPdfs = list || [];
+      refreshDashboardPdfWidgets();
+
+      var subEl = $('pdf-library-count-sub');
+      var emptyEl = $('pdf-empty-list');
+      var listEl = $('pdf-items-list');
+      if (subEl) subEl.textContent = appState.cachedPdfs.length + ' file tersimpan di IndexedDB';
+
+      listEl.innerHTML = '';
+      if (appState.cachedPdfs.length === 0) {
+        emptyEl.classList.remove('hidden');
+        clearPdfViewer();
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      for (var i = 0; i < appState.cachedPdfs.length; i++) {
+        (function (pdf) {
+          var row = document.createElement('div');
+          row.className = 'pdf-item-row' + (appState.activePdfId === pdf.id ? ' active' : '');
+
+          row.innerHTML =
+            '<div class="pdf-item-head">' +
+              '<strong>' + escapeHtml(pdf.name) + '</strong>' +
+              '<span class="pastel-pill pill-pastel-blue">' + escapeHtml(pdf.category || 'Umum') + '</span>' +
+            '</div>' +
+            '<div class="pdf-item-meta">' + formatBytes(pdf.size) + ' &bull; Halaman terakhir: <strong>Hal. ' + (pdf.lastPage || 1) + '</strong></div>';
+
+          var actDiv = document.createElement('div');
+          actDiv.className = 'pdf-item-actions';
+
+          var openBtn = document.createElement('button');
+          openBtn.type = 'button';
+          openBtn.className = 'btn btn-sm btn-dark btn-pill';
+          openBtn.textContent = appState.activePdfId === pdf.id ? 'Sedang Dibuka' : 'Baca Sekarang';
+          openBtn.addEventListener('click', function () {
+            openPdfViewer(pdf.id);
+          });
+
+          var delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn btn-sm btn-outline-danger btn-pill';
+          delBtn.textContent = 'Hapus';
+          delBtn.addEventListener('click', function () {
+            PdfStore.deletePdf(pdf.id).then(function () {
+              if (appState.activePdfId === pdf.id) clearPdfViewer();
+              renderPdfLibrary();
+            });
+          });
+
+          actDiv.appendChild(openBtn);
+          actDiv.appendChild(delBtn);
+          row.appendChild(actDiv);
+          listEl.appendChild(row);
+        })(appState.cachedPdfs[i]);
+      }
+
+      if (autoOpenId) {
+        openPdfViewer(autoOpenId);
+      }
+    }).catch(function (err) {
+      showPdfFeedback('Gagal mengakses IndexedDB: ' + err.message, true);
+    });
+  }
+
+  function clearPdfViewer() {
+    appState.activePdfId = null;
+    if (appState.activePdfObjectUrl) {
+      URL.revokeObjectURL(appState.activePdfObjectUrl);
+      appState.activePdfObjectUrl = null;
+    }
+    if ($('pdf-viewer-frame')) {
+      $('pdf-viewer-frame').src = '';
+      $('pdf-viewer-frame').classList.add('hidden');
+    }
+    if ($('pdf-viewer-empty')) $('pdf-viewer-empty').classList.remove('hidden');
+    if ($('pdf-page-controls')) $('pdf-page-controls').classList.add('hidden');
+    if ($('pdf-reader-title')) $('pdf-reader-title').textContent = 'Pembaca Materi PDF';
+    if ($('pdf-reader-meta')) $('pdf-reader-meta').textContent = 'Pilih salah satu file PDF di panel kiri untuk mulai membaca';
+  }
+
+  function openPdfViewer(pdfId) {
+    if (!PdfStore) return;
+    PdfStore.updatePdfProgress(pdfId, { lastOpenedAt: Date.now() }).then(function (record) {
+      if (!record || !record.blob) return;
+      appState.activePdfId = record.id;
+
+      if (appState.activePdfObjectUrl) {
+        URL.revokeObjectURL(appState.activePdfObjectUrl);
+      }
+      var objUrl = URL.createObjectURL(record.blob);
+      appState.activePdfObjectUrl = objUrl;
+
+      var pageNum = Math.max(1, Number(record.lastPage || 1));
+      var frame = $('pdf-viewer-frame');
+      frame.src = objUrl + '#page=' + pageNum;
+      frame.classList.remove('hidden');
+      $('pdf-viewer-empty').classList.add('hidden');
+      $('pdf-page-controls').classList.remove('hidden');
+      $('input-pdf-last-page').value = String(pageNum);
+      $('pdf-reader-title').textContent = record.name;
+      $('pdf-reader-meta').textContent =
+        (record.category || 'Umum') + ' • ' + formatBytes(record.size) + ' • Halaman tersimpan: Hal. ' + pageNum;
+
+      renderPdfLibrary(null);
+    });
+  }
+
+  // ==================== PENCARIAN CEPAT ====================
+  function renderQuickSearchResults(query) {
+    var box = $('quick-search-results');
+    if (!box) return;
+    var q = String(query || '').trim().toLowerCase();
+    box.innerHTML = '';
+
+    var items = [];
+    // Menu cepat
+    var menus = [
+      { title: 'Dashboard Utama', sub: 'Ringkasan metrik & jadwal belajar', action: function () { closeModal('modal-quick-search'); refreshHomeMeta(); switchView('home'); } },
+      { title: 'Try Out 110 Soal & Bank Soal', sub: 'Mulai simulasi CAT atau impor soal JSON/CSV', action: function () { closeModal('modal-quick-search'); switchView('tryout'); } },
+      { title: 'Pustaka Materi PDF (Offline)', sub: 'Baca & simpan file PDF di IndexedDB', action: function () { closeModal('modal-quick-search'); renderPdfLibrary(); switchView('pdf'); } },
+      { title: 'Riwayat Try Out Lengkap', sub: 'Rekap nilai, Pacing Guard & ekspor CSV', action: function () { closeModal('modal-quick-search'); renderHistoryView(); } }
+    ];
+    for (var m = 0; m < menus.length; m++) {
+      if (!q || menus[m].title.toLowerCase().indexOf(q) !== -1 || menus[m].sub.toLowerCase().indexOf(q) !== -1) {
+        items.push({ badge: 'Menu', pill: 'pill-pastel-blue', title: menus[m].title, sub: menus[m].sub, action: menus[m].action });
+      }
+    }
+
+    var history = Storage.loadHistory();
+    for (var h = 0; h < history.length; h++) {
+      (function (entry) {
+        var name = entry.tryOutName || 'Try Out';
+        if (!q || name.toLowerCase().indexOf(q) !== -1 || (entry.participantName || '').toLowerCase().indexOf(q) !== -1) {
+          items.push({
+            badge: 'Riwayat',
+            pill: 'pill-pastel-mint',
+            title: name,
+            sub: 'Skor: ' + ((entry.summary && entry.summary.totalScore) || 0) + ' / 550 • ' + formatDateTimeId(entry.finishedAtMs),
+            action: function () {
+              closeModal('modal-quick-search');
+              openHistoryEntry(entry.id);
+            }
+          });
+        }
+      })(history[h]);
+    }
+
+    for (var p = 0; p < appState.cachedPdfs.length; p++) {
+      (function (pdf) {
+        if (!q || pdf.name.toLowerCase().indexOf(q) !== -1 || (pdf.category || '').toLowerCase().indexOf(q) !== -1) {
+          items.push({
+            badge: 'PDF',
+            pill: 'pill-pastel-amber',
+            title: pdf.name,
+            sub: (pdf.category || 'Umum') + ' • Hal. ' + (pdf.lastPage || 1),
+            action: function () {
+              closeModal('modal-quick-search');
+              renderPdfLibrary(pdf.id);
+              switchView('pdf');
+            }
+          });
+        }
+      })(appState.cachedPdfs[p]);
+    }
+
+    if (items.length === 0) {
+      box.innerHTML = '<div class="muted-text" style="text-align:center;padding:16px;">Tidak ditemukan hasil yang cocok.</div>';
+      return;
+    }
+
+    var cap = Math.min(12, items.length);
+    for (var i = 0; i < cap; i++) {
+      (function (it) {
+        var row = document.createElement('div');
+        row.className = 'search-result-item';
+        row.innerHTML =
+          '<div><strong>' + escapeHtml(it.title) + '</strong><div style="font-size:12px;color:#71717a;">' + escapeHtml(it.sub) + '</div></div>' +
+          '<span class="pastel-pill ' + it.pill + '">' + it.badge + '</span>';
+        row.addEventListener('click', it.action);
+        box.appendChild(row);
+      })(items[i]);
+    }
   }
 
   function refreshHomeMeta() {
     refreshHomeHistoryMeta();
-    renderCountdownBanner(false);
+    renderDashboard();
   }
 
   // ==================== MOBILE DRAWER HELPER ====================
@@ -1408,10 +2154,169 @@
 
   // ==================== INISIALISASI EVENT ====================
   function bindEvents() {
-    // Home actions
+    // Workspace Navigation (Rail, Top Pill Nav, Mobile Bottom Nav)
+    var navBtns = document.querySelectorAll('[data-nav-view]');
+    for (var nv = 0; nv < navBtns.length; nv++) {
+      navBtns[nv].addEventListener('click', function (ev) {
+        var targetView = ev.currentTarget.getAttribute('data-nav-view');
+        if (targetView === 'home') {
+          checkSavedExamBanner();
+          refreshHomeMeta();
+          switchView('home');
+        } else if (targetView === 'tryout') {
+          switchView('tryout');
+        } else if (targetView === 'pdf') {
+          renderPdfLibrary();
+          switchView('pdf');
+        } else if (targetView === 'history') {
+          renderHistoryView();
+        }
+      });
+    }
+
+    // Rail Shortcuts & Dashboard Quick Actions
+    $('btn-rail-target').addEventListener('click', function () {
+      renderCountdownBanner(false);
+      openModal('modal-target-countdown');
+    });
+    $('btn-rail-bank').addEventListener('click', function () {
+      hideBankFeedback();
+      openModal('modal-bank');
+    });
+
+    $('btn-dash-start-tryout').addEventListener('click', function () {
+      switchView('tryout');
+    });
+    $('btn-dash-countdown').addEventListener('click', function () {
+      renderCountdownBanner(false);
+      openModal('modal-target-countdown');
+    });
+    $('kpi-card-countdown').addEventListener('click', function () {
+      renderCountdownBanner(false);
+      openModal('modal-target-countdown');
+    });
+    $('btn-dash-open-pdf').addEventListener('click', function () {
+      renderPdfLibrary();
+      switchView('pdf');
+    });
+    $('kpi-card-pdf').addEventListener('click', function () {
+      renderPdfLibrary();
+      switchView('pdf');
+    });
+    $('btn-tryout-back-dash').addEventListener('click', function () {
+      refreshHomeMeta();
+      switchView('home');
+    });
+    $('btn-pdf-back-dash').addEventListener('click', function () {
+      refreshHomeMeta();
+      switchView('home');
+    });
+    $('btn-recent-see-all').addEventListener('click', renderHistoryView);
+    $('btn-focus-to-history').addEventListener('click', renderHistoryView);
+
+    // Focus Cards Right Panel
+    $('focus-card-pdf').addEventListener('click', function () {
+      var latestPdfId = appState.cachedPdfs.length > 0 ? appState.cachedPdfs[0].id : null;
+      renderPdfLibrary(latestPdfId);
+      switchView('pdf');
+    });
+    $('focus-card-slow').addEventListener('click', function () {
+      var history = Storage.loadHistory();
+      if (history.length > 0) {
+        appState.pacingFilter = 'slow';
+        openHistoryEntry(history[0].id);
+        var pacingCard = $('pacing-guard-card');
+        if (pacingCard) pacingCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        switchView('tryout');
+      }
+    });
+
+    // Quick Search
+    $('btn-quick-search').addEventListener('click', function () {
+      $('input-quick-search').value = '';
+      renderQuickSearchResults('');
+      openModal('modal-quick-search');
+      setTimeout(function () { $('input-quick-search').focus(); }, 60);
+    });
+    $('input-quick-search').addEventListener('input', function (ev) {
+      renderQuickSearchResults(ev.target.value);
+    });
+
+    // Study Schedule Modal
+    $('btn-add-schedule').addEventListener('click', function () {
+      openScheduleModal(null, 'TWK', 0);
+    });
+    $('form-schedule-item').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var editId = $('schedule-edit-id').value;
+      var track = $('schedule-track').value;
+      var colorMap = { TWK: 'purple', TIU: 'amber', TKP: 'coral', TO: 'mint' };
+      var newItem = {
+        id: editId || ('sch-' + Date.now()),
+        track: track,
+        dayIdx: parseInt($('schedule-day').value, 10) || 0,
+        span: parseInt($('schedule-span').value, 10) || 1,
+        title: $('schedule-title').value.trim(),
+        status: $('schedule-status').value,
+        color: colorMap[track] || 'purple'
+      };
+      var items = Storage.loadStudySchedule();
+      if (editId) {
+        items = items.map(function (it) { return it.id === editId ? newItem : it; });
+      } else {
+        items.push(newItem);
+      }
+      Storage.saveStudySchedule(items);
+      closeModal('modal-schedule');
+      renderStudyScheduleMatrix();
+    });
+    $('btn-delete-schedule').addEventListener('click', function () {
+      var editId = $('schedule-edit-id').value;
+      if (!editId) return;
+      var items = Storage.loadStudySchedule().filter(function (it) { return it.id !== editId; });
+      Storage.saveStudySchedule(items);
+      closeModal('modal-schedule');
+      renderStudyScheduleMatrix();
+    });
+
+    // PDF Upload & Page Bookmark
+    $('input-pdf-file').addEventListener('change', function (ev) {
+      var file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      var cat = $('input-pdf-category').value || 'Umum';
+      PdfStore.savePdfFile(file, cat).then(function (record) {
+        showPdfFeedback('Berhasil menyimpan "' + record.name + '" ke penyimpanan lokal (IndexedDB).', false);
+        ev.target.value = '';
+        renderPdfLibrary(record.id);
+      }).catch(function (err) {
+        showPdfFeedback('Gagal menyimpan PDF: ' + err.message, true);
+      });
+    });
+    $('btn-save-pdf-page').addEventListener('click', function () {
+      if (!appState.activePdfId) return;
+      var pageVal = Math.max(1, parseInt($('input-pdf-last-page').value, 10) || 1);
+      PdfStore.updatePdfProgress(appState.activePdfId, { lastPage: pageVal }).then(function (updated) {
+        if (updated) {
+          var frame = $('pdf-viewer-frame');
+          if (appState.activePdfObjectUrl) {
+            frame.src = appState.activePdfObjectUrl + '#page=' + pageVal;
+          }
+          $('pdf-reader-meta').textContent =
+            (updated.category || 'Umum') + ' • ' + formatBytes(updated.size) + ' • Halaman tersimpan: Hal. ' + pageVal;
+          renderPdfLibrary(null);
+        }
+      });
+    });
+
+    // Online / Offline Status Listeners
+    window.addEventListener('online', updatePwaAndDateStatus);
+    window.addEventListener('offline', updatePwaAndDateStatus);
+
+    // Home / Try Out actions
     $('btn-start-exam').addEventListener('click', startNewExam);
 
-    // Countdown Target Actions
+    // Countdown Target Actions (Modal)
     $('form-exam-target').addEventListener('submit', function (ev) {
       ev.preventDefault();
       var dateVal = $('input-target-date').value;
@@ -1422,23 +2327,7 @@
         agency: agencyVal,
         updatedAtMs: Date.now()
       });
-      appState.isEditingTarget = false;
       appState.quoteIndex = -1;
-      renderCountdownBanner(false);
-    });
-
-    $('btn-edit-target').addEventListener('click', function () {
-      appState.isEditingTarget = true;
-      renderCountdownBanner(false);
-    });
-
-    $('btn-reset-expired-target').addEventListener('click', function () {
-      appState.isEditingTarget = true;
-      renderCountdownBanner(false);
-    });
-
-    $('btn-cancel-target').addEventListener('click', function () {
-      appState.isEditingTarget = false;
       renderCountdownBanner(false);
     });
 
@@ -1446,15 +2335,12 @@
       Storage.clearExamTarget();
       $('input-target-date').value = '';
       $('input-target-agency').value = '';
-      appState.isEditingTarget = false;
       renderCountdownBanner(false);
     });
 
     $('btn-shuffle-quote').addEventListener('click', function () {
       renderCountdownBanner(true);
     });
-
-    $('btn-countdown-history').addEventListener('click', renderHistoryView);
 
     $('btn-resume-exam').addEventListener('click', resumeSavedExam);
     $('btn-discard-exam').addEventListener('click', function () {
@@ -1609,20 +2495,14 @@
     // Exam Navigation Controls
     $('btn-prev-question').addEventListener('click', function () {
       if (!appState.exam || appState.exam.currentIndex <= 0) return;
-      appState.exam.currentIndex--;
-      persistExamState();
-      renderActiveQuestion();
-      updateNavStatsAndTiles();
+      navigateToQuestionIndex(appState.exam.currentIndex - 1);
     });
 
     $('btn-next-question').addEventListener('click', function () {
       if (!appState.exam) return;
       var lastIdx = appState.exam.questions.length - 1;
       if (appState.exam.currentIndex < lastIdx) {
-        appState.exam.currentIndex++;
-        persistExamState();
-        renderActiveQuestion();
-        updateNavStatsAndTiles();
+        navigateToQuestionIndex(appState.exam.currentIndex + 1);
       } else {
         openFinishConfirmModal();
       }
@@ -1675,17 +2555,30 @@
     $('btn-result-cta-history').addEventListener('click', renderHistoryView);
     $('btn-result-back-history').addEventListener('click', renderHistoryView);
 
+    // Pacing Guard Evaluation Filter Tabs & Cards
+    var pacingFilterBtns = document.querySelectorAll('[data-pacing-filter]');
+    for (var pf = 0; pf < pacingFilterBtns.length; pf++) {
+      pacingFilterBtns[pf].addEventListener('click', function (ev) {
+        appState.pacingFilter = ev.currentTarget.getAttribute('data-pacing-filter') || 'slow';
+        renderPacingFilteredTable();
+      });
+    }
+    var pacingCards = document.querySelectorAll('[data-pacing-card]');
+    for (var pc = 0; pc < pacingCards.length; pc++) {
+      pacingCards[pc].addEventListener('click', function (ev) {
+        appState.pacingFilter = ev.currentTarget.getAttribute('data-pacing-card') || 'slow';
+        renderPacingFilteredTable();
+      });
+    }
+
     // History Actions
-    $('btn-home-history').addEventListener('click', renderHistoryView);
     $('btn-history-back-home').addEventListener('click', function () {
       checkSavedExamBanner();
       refreshHomeMeta();
       switchView('home');
     });
     $('btn-history-start-new').addEventListener('click', function () {
-      checkSavedExamBanner();
-      refreshHomeMeta();
-      switchView('home');
+      switchView('tryout');
     });
     $('btn-export-history-csv').addEventListener('click', exportHistoryCsv);
     $('btn-clear-all-history').addEventListener('click', function () {
@@ -1761,12 +2654,24 @@
     }
   }
 
+  function registerServiceWorker() {
+    if ('serviceWorker' in navigator && window.location && window.location.protocol.indexOf('http') === 0) {
+      navigator.serviceWorker.register('./sw.js').then(function () {
+        appState.swReady = true;
+        updatePwaAndDateStatus();
+      }).catch(function (err) {
+        console.warn('Registrasi Service Worker dilewati:', err);
+      });
+    }
+  }
+
   function init() {
     appState.defaultBank = DefaultQuestions.getBank();
     appState.customQuestions = Storage.loadCustomBank() || [];
     rebuildActiveDeck();
     refreshHomeMeta();
     bindEvents();
+    registerServiceWorker();
 
     // Cek apakah pengguna sedang di tengah ujian saat halaman ter-refresh
     var saved = Storage.loadExamState();

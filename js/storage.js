@@ -11,7 +11,8 @@
     BANK_MODE: 'cat_cpns_skd_bank_mode_v1',
     HISTORY: 'cat_cpns_skd_history_v1',
     HISTORY_SEQ: 'cat_cpns_skd_history_seq_v1',
-    EXAM_TARGET: 'cat_cpns_skd_exam_target_v1'
+    EXAM_TARGET: 'cat_cpns_skd_exam_target_v1',
+    STUDY_SCHEDULE: 'cat_cpns_skd_study_schedule_v1'
   };
 
   function safeGet(key, fallback) {
@@ -146,6 +147,21 @@
 
     clearExamTarget: function () {
       safeRemove(KEYS.EXAM_TARGET);
+    },
+
+    loadStudySchedule: function () {
+      var list = safeGet(KEYS.STUDY_SCHEDULE, null);
+      if (Array.isArray(list)) return list;
+      return [
+        { id: 'sch-1', track: 'TWK', dayIdx: 0, span: 2, title: 'Pancasila & UUD', status: 'Selesai', color: 'purple' },
+        { id: 'sch-2', track: 'TIU', dayIdx: 2, span: 2, title: 'Drill Deret & Silogisme', status: 'Aktif', color: 'amber' },
+        { id: 'sch-3', track: 'TKP', dayIdx: 4, span: 2, title: 'Pola Skor 5 TKP', status: 'Terjadwal', color: 'coral' },
+        { id: 'sch-4', track: 'TO', dayIdx: 5, span: 2, title: 'Try Out 110 Soal', status: 'Rutin', color: 'mint' }
+      ];
+    },
+
+    saveStudySchedule: function (items) {
+      return safeSet(KEYS.STUDY_SCHEDULE, Array.isArray(items) ? items : []);
     }
   };
 })(window);
