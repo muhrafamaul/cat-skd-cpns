@@ -1,0 +1,1307 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#18181B" />
+  <title>Simulasi CAT SKD CPNS — Dashboard &amp; Sistem Ujian BKN</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+
+    <!-- ==================== WORKSPACE SHELL (DASHBOARD, TRY OUT, MATERI PDF, RIWAYAT) ==================== -->
+    <div id="workspace-shell" class="workspace-shell active">
+
+      <!-- Left Slim Icon Rail (Desktop) -->
+      <aside class="app-rail" aria-label="Navigasi Samping">
+        <div class="rail-brand" title="CAT SKD CPNS">
+          <svg viewBox="0 0 32 32" width="26" height="26" fill="none" aria-hidden="true">
+            <rect width="32" height="32" rx="9" fill="#18181B" />
+            <path d="M10 11.5L16 8L22 11.5V16.5C22 20.5 19.4 23.6 16 24.8C12.6 23.6 10 20.5 10 16.5V11.5Z" stroke="#FFFFFF" stroke-width="1.8" stroke-linejoin="round" />
+            <path d="M13.5 16.2L15.3 18L18.8 14.3" stroke="#A5B4FC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
+
+        <nav class="rail-nav" aria-label="Menu Utama Samping">
+          <button type="button" class="rail-btn active" data-nav-view="home" title="Dashboard" aria-label="Dashboard">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="7" height="7" rx="1.5" />
+              <rect x="14" y="3" width="7" height="7" rx="1.5" />
+              <rect x="3" y="14" width="7" height="7" rx="1.5" />
+              <rect x="14" y="14" width="7" height="7" rx="1.5" />
+            </svg>
+          </button>
+          <button type="button" class="rail-btn" data-nav-view="tryout" title="Try Out 110 Soal &amp; Bank Soal" aria-label="Try Out">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
+              <rect x="9" y="3" width="6" height="4" rx="1" />
+              <path d="M9 12h6M9 16h4" />
+            </svg>
+          </button>
+          <button type="button" class="rail-btn" data-nav-view="pdf" title="Materi PDF Offline" aria-label="Materi PDF">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+              <line x1="8" y1="13" x2="16" y2="13" />
+              <line x1="8" y1="17" x2="13" y2="17" />
+            </svg>
+          </button>
+          <button type="button" class="rail-btn" data-nav-view="history" title="Riwayat Try Out" aria-label="Riwayat Try Out">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9" />
+              <polyline points="12 7 12 12 15.5 14" />
+            </svg>
+          </button>
+        </nav>
+
+        <div class="rail-footer">
+          <button type="button" id="btn-rail-target" class="rail-btn" title="Atur Target Tanggal Ujian" aria-label="Atur Target Tanggal Ujian">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="18" rx="2" />
+              <line x1="16" y1="2" x2="16" y2="6" />
+              <line x1="8" y1="2" x2="8" y2="6" />
+              <line x1="3" y1="10" x2="21" y2="10" />
+            </svg>
+          </button>
+          <button type="button" id="btn-rail-bank" class="rail-btn" title="Impor Bank Soal" aria-label="Impor Bank Soal">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Workspace Main Canvas -->
+      <div class="workspace-main">
+        <!-- Top Pill Navigation Bar -->
+        <header class="workspace-topbar">
+          <nav class="top-pill-nav" aria-label="Menu Navigasi Utama">
+            <button type="button" class="top-pill-btn active" data-nav-view="home">Dashboard</button>
+            <button type="button" class="top-pill-btn" data-nav-view="tryout">Try Out</button>
+            <button type="button" class="top-pill-btn" data-nav-view="pdf">Materi PDF</button>
+            <button type="button" class="top-pill-btn" data-nav-view="history">
+              Riwayat <span id="home-history-count" class="nav-count-badge">0</span>
+            </button>
+          </nav>
+
+          <div class="topbar-right-tools">
+            <button type="button" id="btn-quick-search" class="icon-circle-btn" title="Pencarian Cepat" aria-label="Pencarian Cepat">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="7" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+            </button>
+            <div id="pwa-status-pill" class="pwa-status-pill" title="Status Koneksi &amp; PWA Offline">
+              <span class="pwa-dot" id="pwa-status-dot" aria-hidden="true"></span>
+              <span id="pwa-status-text">Online</span>
+              <span class="pwa-sep">&bull;</span>
+              <span id="topbar-today-date">-</span>
+            </div>
+          </div>
+        </header>
+
+        <!-- ==================== VIEW 1: DASHBOARD UTAMA ==================== -->
+        <section id="view-home" class="view active dash-view">
+          <!-- Banner Pemulihan Sesi Ujian Aktif -->
+          <div id="resume-banner" class="resume-banner hidden" role="alert">
+            <div class="resume-banner-text">
+              <strong>Sesi Ujian Sebelumnya Ditemukan</strong>
+              <span id="resume-banner-desc">Anda memiliki progres ujian yang tersimpan otomatis.</span>
+            </div>
+            <div class="resume-banner-actions">
+              <button type="button" id="btn-resume-exam" class="btn btn-dark btn-sm">Lanjutkan Ujian</button>
+              <button type="button" id="btn-discard-exam" class="btn btn-outline-danger btn-sm">Hapus &amp; Mulai Baru</button>
+            </div>
+          </div>
+
+          <!-- Header Sapaan & Tombol Aksi Cepat -->
+          <div class="dash-hero-header">
+            <div class="dash-greeting">
+              <h1>Semangat Belajar!</h1>
+              <p class="dash-subtext">
+                Pantau skor Try Out, ritme pengerjaan soal, jadwal belajar mingguan, dan materi PDF Anda secara terpadu.
+              </p>
+            </div>
+            <div class="dash-quick-actions">
+              <button type="button" id="btn-dash-start-tryout" class="btn btn-dark btn-pill">
+                <span>+ Mulai Try Out</span>
+              </button>
+              <button type="button" id="btn-dash-countdown" class="btn btn-surface btn-pill" title="Atur Target Tanggal Ujian SKD">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="18" rx="2" />
+                  <line x1="16" y1="2" x2="16" y2="6" />
+                  <line x1="8" y1="2" x2="8" y2="6" />
+                  <line x1="3" y1="10" x2="21" y2="10" />
+                </svg>
+                <span id="dash-countdown-btn-label">Countdown Ujian</span>
+              </button>
+              <button type="button" id="btn-dash-open-pdf" class="btn btn-surface btn-pill">
+                Materi PDF
+              </button>
+            </div>
+          </div>
+
+          <!-- Baris 4 Kartu Metrik Utama (KPI Cards) -->
+          <div class="dash-kpi-grid">
+            <!-- KPI 1: Skor Try Out Terakhir -->
+            <div class="dash-card kpi-modern-card">
+              <div class="kpi-card-head">
+                <span class="kpi-icon-circle kpi-ic-purple" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 20V10M18 20V4M6 20v-4" />
+                  </svg>
+                </span>
+                <span class="kpi-title">Skor Try Out Terakhir</span>
+              </div>
+              <div class="kpi-value-row">
+                <strong id="kpi-last-score" class="kpi-big-num">&mdash;</strong>
+                <span id="kpi-score-delta" class="pastel-pill pill-pastel-blue">Maks 550</span>
+              </div>
+              <span id="kpi-last-score-sub" class="kpi-caption">Belum ada sesi Try Out</span>
+            </div>
+
+            <!-- KPI 2: Sisa Hari Ujian -->
+            <div class="dash-card kpi-modern-card kpi-clickable" id="kpi-card-countdown" role="button" tabindex="0">
+              <div class="kpi-card-head">
+                <span class="kpi-icon-circle kpi-ic-mint" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="18" rx="2" />
+                    <line x1="16" y1="2" x2="16" y2="6" />
+                    <line x1="8" y1="2" x2="8" y2="6" />
+                    <line x1="3" y1="10" x2="21" y2="10" />
+                  </svg>
+                </span>
+                <span class="kpi-title">Sisa Hari Ujian</span>
+              </div>
+              <div class="kpi-value-row">
+                <strong id="kpi-days-left" class="kpi-big-num">Belum Diatur</strong>
+                <span id="kpi-target-date-pill" class="pastel-pill pill-pastel-mint">Atur Target</span>
+              </div>
+              <span id="kpi-days-left-sub" class="kpi-caption">Klik untuk atur target SKD</span>
+            </div>
+
+            <!-- KPI 3: Rata-Rata Durasi / Soal -->
+            <div class="dash-card kpi-modern-card">
+              <div class="kpi-card-head">
+                <span class="kpi-icon-circle kpi-ic-coral" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9" />
+                    <polyline points="12 7 12 12 15 14" />
+                  </svg>
+                </span>
+                <span class="kpi-title">Rata-Rata Durasi / Soal</span>
+              </div>
+              <div class="kpi-value-row">
+                <strong id="kpi-avg-duration" class="kpi-big-num">&mdash;</strong>
+                <span id="kpi-slow-count-pill" class="pastel-pill pill-pastel-coral">Terlama: 0</span>
+              </div>
+              <span id="kpi-avg-duration-sub" class="kpi-caption">Pacing Guard sesi terakhir</span>
+            </div>
+
+            <!-- KPI 4: Materi PDF Tersimpan -->
+            <div class="dash-card kpi-modern-card kpi-clickable" id="kpi-card-pdf" role="button" tabindex="0">
+              <div class="kpi-card-head">
+                <span class="kpi-icon-circle kpi-ic-amber" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                    <polyline points="14 2 14 8 20 8" />
+                  </svg>
+                </span>
+                <span class="kpi-title">Materi PDF Tersimpan</span>
+              </div>
+              <div class="kpi-value-row">
+                <strong id="kpi-pdf-count" class="kpi-big-num">0</strong>
+                <span class="pastel-pill pill-pastel-amber">IndexedDB</span>
+              </div>
+              <span id="kpi-pdf-sub" class="kpi-caption">Klik untuk buka pustaka PDF</span>
+            </div>
+          </div>
+
+          <!-- Grid Konten Tengah (Kiri Lebar + Kanan Ramping) -->
+          <div class="dash-middle-grid">
+            <!-- Panel Kiri: Jadwal & Agenda Belajar (Weekly Matrix) -->
+            <div class="dash-card schedule-panel">
+              <div class="panel-header-row">
+                <div>
+                  <h2>Jadwal &amp; Agenda Belajar</h2>
+                  <span class="panel-sub">Klik slot atau agenda untuk menandai progres belajar mingguan</span>
+                </div>
+                <div class="panel-header-actions">
+                  <button type="button" id="btn-add-schedule" class="btn btn-surface btn-sm btn-pill">+ Agenda</button>
+                </div>
+              </div>
+
+              <div class="schedule-matrix-wrap">
+                <table class="schedule-matrix" aria-label="Jadwal Belajar Mingguan">
+                  <thead>
+                    <tr>
+                      <th class="track-col-head">Fokus Materi</th>
+                      <th>Sen</th>
+                      <th>Sel</th>
+                      <th>Rab</th>
+                      <th>Kam</th>
+                      <th>Jum</th>
+                      <th>Sab</th>
+                      <th>Min</th>
+                    </tr>
+                  </thead>
+                  <tbody id="schedule-matrix-body">
+                    <!-- Dirender dinamis oleh app.js -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Panel Kanan: Fokus & Materi Terakhir (3 Kartu Ringkas) -->
+            <div class="dash-card focus-panel">
+              <div class="panel-header-row">
+                <h2>Fokus &amp; Materi Terakhir</h2>
+                <button type="button" id="btn-focus-to-history" class="icon-circle-btn btn-xs" title="Lihat Semua Riwayat" aria-label="Lihat Semua Riwayat">
+                  &#8599;
+                </button>
+              </div>
+
+              <div class="focus-cards-stack">
+                <!-- 1. Materi PDF Terakhir Dibuka -->
+                <div class="focus-mini-card focus-tint-lavender" id="focus-card-pdf" role="button" tabindex="0">
+                  <div class="focus-mini-top">
+                    <strong>Materi PDF Terakhir Dibuka</strong>
+                    <span id="focus-pdf-badge" class="pastel-pill pill-pastel-blue">Pustaka</span>
+                  </div>
+                  <p id="focus-pdf-desc" class="focus-mini-desc">
+                    Belum ada materi PDF tersimpan. Unggah modul PDF untuk belajar offline.
+                  </p>
+                  <div class="focus-mini-meta">
+                    <span id="focus-pdf-page">Halaman: &mdash;</span>
+                    <span class="focus-action-link">Buka PDF &rarr;</span>
+                  </div>
+                </div>
+
+                <!-- 2. Evaluasi Soal Terlama (>90 dtk) -->
+                <div class="focus-mini-card focus-tint-coral" id="focus-card-slow" role="button" tabindex="0">
+                  <div class="focus-mini-top">
+                    <strong>Evaluasi Soal Terlama (&gt;90 dtk)</strong>
+                    <span id="focus-slow-badge" class="pastel-pill pill-pastel-coral">0 soal</span>
+                  </div>
+                  <p id="focus-slow-desc" class="focus-mini-desc">
+                    Selesaikan satu sesi Try Out untuk melacak soal yang paling menyita waktu.
+                  </p>
+                  <div class="focus-mini-meta">
+                    <span id="focus-slow-meta">Pacing Guard</span>
+                    <span class="focus-action-link">Evaluasi &rarr;</span>
+                  </div>
+                </div>
+
+                <!-- 3. Pengingat Ritme Waktu -->
+                <div class="focus-mini-card focus-tint-mint" id="focus-card-rhythm">
+                  <div class="focus-mini-top">
+                    <strong>Pengingat Ritme Waktu</strong>
+                    <span id="focus-rhythm-badge" class="pastel-pill pill-pastel-mint">SKD 100 mnt</span>
+                  </div>
+                  <p id="focus-rhythm-desc" class="focus-mini-desc">
+                    Target ideal &le; 54 detik per soal agar seluruh 110 butir terjawab tepat waktu.
+                  </p>
+                  <div class="focus-mini-meta" id="focus-rhythm-breakdown">
+                    <span>Tercepat: 0 &bull; Normal: 0 &bull; Terlama: 0</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tabel Bawah: Riwayat Try Out Terbaru -->
+          <div class="dash-card recent-history-panel">
+            <div class="panel-header-row">
+              <div>
+                <h2>Riwayat Try Out Terbaru</h2>
+                <span class="panel-sub">Ringkasan sesi ujian terakhir lengkap dengan ritme kecepatan &amp; status Passing Grade</span>
+              </div>
+              <button type="button" id="btn-recent-see-all" class="btn btn-surface btn-sm btn-pill">Lihat Semua</button>
+            </div>
+
+            <div id="dash-recent-empty" class="dash-empty-box hidden">
+              <p>Belum ada riwayat Try Out. Klik <strong>+ Mulai Try Out</strong> untuk memulai simulasi CAT 110 soal pertama Anda.</p>
+            </div>
+
+            <div id="dash-recent-table-wrap" class="modern-table-wrap">
+              <table class="modern-table">
+                <thead>
+                  <tr>
+                    <th>Nama Sesi / Tanggal</th>
+                    <th>Skor Total (TWK / TIU / TKP)</th>
+                    <th>Ritme Waktu (Tercepat / Normal / Terlama)</th>
+                    <th>Status Passing Grade</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="dash-recent-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 1B: PERSIAPAN TRY OUT & BANK SOAL ==================== -->
+        <section id="view-tryout" class="view dash-view">
+          <div class="dash-hero-header">
+            <div class="dash-greeting">
+              <h1>Simulasi CAT SKD 110 Soal</h1>
+              <p class="dash-subtext">
+                Konfigurasi nama peserta, paket ujian, aturan ambang batas resmi BKN, dan kelola bank soal mandiri.
+              </p>
+            </div>
+            <div class="dash-quick-actions">
+              <button type="button" id="btn-tryout-back-dash" class="btn btn-surface btn-pill">&larr; Kembali ke Dashboard</button>
+            </div>
+          </div>
+
+          <div class="home-grid">
+            <!-- Kolom Kiri: Aturan & Mulai Ujian -->
+            <div class="dash-card hero-card">
+              <div class="card-header-row">
+                <div>
+                  <span class="eyebrow">Seleksi Kompetensi Dasar (SKD)</span>
+                  <h2>Aturan &amp; Mulai Ujian</h2>
+                </div>
+                <span class="pastel-pill pill-pastel-blue">Nilai Maksimal 550</span>
+              </div>
+
+              <div class="rules-grid">
+                <div class="rule-item">
+                  <span class="rule-label">Total Soal</span>
+                  <strong class="rule-value">110 Butir</strong>
+                  <span class="rule-note">Pilihan ganda A&ndash;E</span>
+                </div>
+                <div class="rule-item">
+                  <span class="rule-label">Durasi Ujian</span>
+                  <strong class="rule-value">100 Menit</strong>
+                  <span class="rule-note">Hitung mundur otomatis</span>
+                </div>
+                <div class="rule-item">
+                  <span class="rule-label">Skor Maksimal</span>
+                  <strong class="rule-value">550 Poin</strong>
+                  <span class="rule-note">TWK + TIU + TKP</span>
+                </div>
+              </div>
+
+              <h3 class="section-subtitle">Komposisi &amp; Nilai Ambang Batas (Passing Grade)</h3>
+              <div class="subtest-overview-list">
+                <div class="subtest-overview-card">
+                  <div class="subtest-chip chip-twk">TWK</div>
+                  <div class="subtest-overview-info">
+                    <strong>Tes Wawasan Kebangsaan (No. 1 &ndash; 30)</strong>
+                    <span>30 Soal &bull; Benar +5, Salah/Kosong 0 &bull; Maksimal 150</span>
+                  </div>
+                  <div class="pg-tag">Ambang Batas: <strong>65</strong></div>
+                </div>
+                <div class="subtest-overview-card">
+                  <div class="subtest-chip chip-tiu">TIU</div>
+                  <div class="subtest-overview-info">
+                    <strong>Tes Intelegensia Umum (No. 31 &ndash; 65)</strong>
+                    <span>35 Soal &bull; Benar +5, Salah/Kosong 0 &bull; Maksimal 175</span>
+                  </div>
+                  <div class="pg-tag">Ambang Batas: <strong>80</strong></div>
+                </div>
+                <div class="subtest-overview-card">
+                  <div class="subtest-chip chip-tkp">TKP</div>
+                  <div class="subtest-overview-info">
+                    <strong>Tes Karakteristik Pribadi (No. 66 &ndash; 110)</strong>
+                    <span>45 Soal &bull; Bobot Opsi 1&ndash;5, Kosong 0 &bull; Maksimal 225</span>
+                  </div>
+                  <div class="pg-tag">Ambang Batas: <strong>166</strong></div>
+                </div>
+              </div>
+
+              <div class="start-form-box">
+                <div class="start-inputs-row">
+                  <div class="form-group">
+                    <label for="input-tryout-name">Nama Paket Try Out (Opsional)</label>
+                    <input type="text" id="input-tryout-name" class="text-input" placeholder="Otomatis: TO CAT CPNS 1" maxlength="60" />
+                  </div>
+                  <div class="form-group">
+                    <label for="input-participant-name">Nama Peserta Simulasi (Opsional)</label>
+                    <input type="text" id="input-participant-name" class="text-input" placeholder="Contoh: Budi Santoso" maxlength="60" />
+                  </div>
+                </div>
+                <button type="button" id="btn-start-exam" class="btn btn-dark btn-lg btn-pill start-btn">
+                  <span>Mulai Ujian Sekarang</span>
+                  <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor" aria-hidden="true">
+                    <path fill-rule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clip-rule="evenodd" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Kolom Kanan: Kelola & Impor Bank Soal -->
+            <div class="dash-card bank-card">
+              <div class="card-header-row">
+                <div>
+                  <span class="eyebrow">Paket Soal Mandiri</span>
+                  <h2>Kelola / Impor Bank Soal</h2>
+                </div>
+                <span id="bank-status-pill" class="pastel-pill pill-pastel-mint">Siap (110 Soal)</span>
+              </div>
+              <p class="muted-text">
+                Aplikasi sudah dilengkapi <strong>110 soal bawaan</strong> (TWK, TIU, TKP) siap uji coba.
+                Anda juga dapat mengunggah file <strong>JSON / CSV</strong> atau menempel <strong>teks terstruktur</strong> dari buku latihan Anda sendiri.
+              </p>
+
+              <div class="bank-summary-box">
+                <div class="bank-summary-row">
+                  <span>Sumber Paket Aktif</span>
+                  <strong id="bank-source-label">Bank Soal Bawaan (110 Soal)</strong>
+                </div>
+                <div class="bank-counts-row">
+                  <div class="bank-count-chip">TWK: <strong id="bank-count-twk">30</strong></div>
+                  <div class="bank-count-chip">TIU: <strong id="bank-count-tiu">35</strong></div>
+                  <div class="bank-count-chip">TKP: <strong id="bank-count-tkp">45</strong></div>
+                </div>
+                <p id="bank-custom-note" class="bank-note hidden"></p>
+              </div>
+
+              <div class="bank-actions-stack">
+                <button type="button" id="btn-open-bank-modal" class="btn btn-dark btn-pill btn-block">
+                  Impor / Kelola Bank Soal (JSON, CSV, Teks)
+                </button>
+                <button type="button" id="btn-reset-bank" class="btn btn-surface btn-pill btn-block hidden">
+                  Kembalikan ke Bank Soal Bawaan
+                </button>
+              </div>
+
+              <div class="tips-box">
+                <h3>Petunjuk Singkat Pengerjaan</h3>
+                <ul>
+                  <li>Indikator <strong>Pacing Guard</strong> memantau durasi per soal secara real-time.</li>
+                  <li>Gunakan <strong>Ragu-ragu</strong> untuk menandai soal di atas 90 detik lalu lompat ke soal berikutnya.</li>
+                  <li>Progres jawaban, durasi per soal, dan sisa waktu tersimpan otomatis di browser.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 1C: PUSTAKA MATERI PDF (INDEXEDDB) ==================== -->
+        <section id="view-pdf" class="view dash-view">
+          <div class="dash-hero-header">
+            <div class="dash-greeting">
+              <h1>Pustaka Materi PDF (Offline)</h1>
+              <p class="dash-subtext">
+                Simpan modul, rangkuman materi TWK/TIU/TKP, atau catatan PDF langsung ke penyimpanan browser (IndexedDB).
+              </p>
+            </div>
+            <div class="dash-quick-actions">
+              <button type="button" id="btn-pdf-back-dash" class="btn btn-surface btn-pill">&larr; Kembali ke Dashboard</button>
+            </div>
+          </div>
+
+          <div class="pdf-workspace-grid">
+            <!-- Panel Kiri: Daftar & Unggah PDF -->
+            <div class="dash-card pdf-library-card">
+              <div class="panel-header-row">
+                <div>
+                  <h2>Daftar Materi Tersimpan</h2>
+                  <span class="panel-sub" id="pdf-library-count-sub">0 file tersimpan di IndexedDB</span>
+                </div>
+              </div>
+
+              <form id="form-upload-pdf" class="pdf-upload-form">
+                <div class="form-group">
+                  <label for="input-pdf-category">Kategori Materi</label>
+                  <select id="input-pdf-category" class="select-input">
+                    <option value="TWK">TWK</option>
+                    <option value="TIU">TIU</option>
+                    <option value="TKP">TKP</option>
+                    <option value="Umum" selected>Umum / Modul SKD</option>
+                  </select>
+                </div>
+                <div class="pdf-file-picker">
+                  <label for="input-pdf-file" class="btn btn-dark btn-pill btn-block">
+                    + Pilih &amp; Simpan File PDF
+                  </label>
+                  <input type="file" id="input-pdf-file" accept=".pdf,application/pdf" class="sr-only-input" />
+                </div>
+              </form>
+
+              <div id="pdf-feedback" class="feedback-banner hidden"></div>
+
+              <div id="pdf-empty-list" class="dash-empty-box">
+                <p>Belum ada file PDF tersimpan. Pilih file <code>.pdf</code> di atas untuk menyimpannya secara lokal.</p>
+              </div>
+
+              <div id="pdf-items-list" class="pdf-items-list"></div>
+            </div>
+
+            <!-- Panel Kanan: Pembaca PDF & Bookmark Halaman -->
+            <div class="dash-card pdf-reader-card">
+              <div class="panel-header-row">
+                <div>
+                  <h2 id="pdf-reader-title">Pembaca Materi PDF</h2>
+                  <span id="pdf-reader-meta" class="panel-sub">Pilih salah satu file PDF di panel kiri untuk mulai membaca</span>
+                </div>
+                <div id="pdf-page-controls" class="pdf-page-controls hidden">
+                  <label for="input-pdf-last-page" class="pdf-page-label">Halaman Terakhir:</label>
+                  <input type="number" id="input-pdf-last-page" class="text-input pdf-page-input" min="1" value="1" />
+                  <button type="button" id="btn-save-pdf-page" class="btn btn-dark btn-sm btn-pill">Simpan Halaman</button>
+                </div>
+              </div>
+
+              <div id="pdf-viewer-empty" class="pdf-viewer-placeholder">
+                <p>Pratinjau dokumen PDF akan tampil di sini dan dapat dibaca kembali kapan saja meskipun sedang offline.</p>
+              </div>
+              <iframe id="pdf-viewer-frame" class="pdf-viewer-frame hidden" title="Pembaca Dokumen PDF"></iframe>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 1D: RIWAYAT TRY OUT LENGKAP ==================== -->
+        <section id="view-history" class="view dash-view">
+          <div class="dash-hero-header">
+            <div class="dash-greeting">
+              <h1>Riwayat Try Out CAT SKD CPNS</h1>
+              <p class="dash-subtext">
+                Rekap nilai lengkap, evaluasi Passing Grade, Per-Question Pacing Guard, serta ekspor CSV.
+              </p>
+            </div>
+            <div class="dash-quick-actions">
+              <button type="button" id="btn-export-history-csv" class="btn btn-surface btn-pill">Ekspor Rekap (CSV)</button>
+              <button type="button" id="btn-clear-all-history" class="btn btn-outline-danger btn-pill">Hapus Semua</button>
+              <button type="button" id="btn-history-back-home" class="btn btn-dark btn-pill">Dashboard</button>
+            </div>
+          </div>
+
+          <!-- Ringkasan Statistik Riwayat -->
+          <div class="history-kpi-grid">
+            <div class="dash-card kpi-card">
+              <span class="rule-label">Total Try Out Selesai</span>
+              <strong id="hist-kpi-total" class="kpi-val">0</strong>
+            </div>
+            <div class="dash-card kpi-card">
+              <span class="rule-label">Memenuhi Ambang Batas (Lulus)</span>
+              <strong id="hist-kpi-passed" class="kpi-val kpi-green">0</strong>
+            </div>
+            <div class="dash-card kpi-card">
+              <span class="rule-label">Skor Tertinggi</span>
+              <strong id="hist-kpi-best" class="kpi-val">0 / 550</strong>
+            </div>
+            <div class="dash-card kpi-card">
+              <span class="rule-label">Rata-rata Skor Total</span>
+              <strong id="hist-kpi-avg" class="kpi-val">0</strong>
+            </div>
+          </div>
+
+          <div class="dash-card history-list-card">
+            <div class="history-toolbar">
+              <div>
+                <h2>Daftar Riwayat Sesi Ujian</h2>
+                <p class="muted-text" style="margin:4px 0 0;">
+                  Status <strong>LULUS</strong> hanya diberikan jika TWK &ge; 65, TIU &ge; 80, dan TKP &ge; 166 terpenuhi bersamaan.
+                </p>
+              </div>
+            </div>
+
+            <div id="history-empty-state" class="history-empty hidden">
+              <p>Belum ada riwayat Try Out yang tersimpan. Selesaikan satu sesi simulasi ujian untuk melihat rekap nilai di sini.</p>
+              <button type="button" id="btn-history-start-new" class="btn btn-dark btn-pill">Mulai Simulasi Sekarang</button>
+            </div>
+
+            <!-- Tabel Desktop -->
+            <div id="history-table-wrap" class="history-table-wrap">
+              <table class="history-table">
+                <thead>
+                  <tr>
+                    <th>Nama Try Out &amp; Tanggal</th>
+                    <th>TWK <small>(PG &ge; 65)</small></th>
+                    <th>TIU <small>(PG &ge; 80)</small></th>
+                    <th>TKP <small>(PG &ge; 166)</small></th>
+                    <th>Total Skor</th>
+                    <th>Status Akhir</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="history-table-tbody"></tbody>
+              </table>
+            </div>
+
+            <!-- Daftar Kartu Mobile -->
+            <div id="history-cards-wrap" class="history-cards-wrap"></div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- Mobile Bottom Navigation Bar -->
+      <nav class="mobile-bottom-nav" aria-label="Navigasi Bawah Mobile">
+        <button type="button" class="mobile-tab-btn active" data-nav-view="home">
+          <span>Dashboard</span>
+        </button>
+        <button type="button" class="mobile-tab-btn" data-nav-view="tryout">
+          <span>Try Out</span>
+        </button>
+        <button type="button" class="mobile-tab-btn" data-nav-view="pdf">
+          <span>Materi PDF</span>
+        </button>
+        <button type="button" class="mobile-tab-btn" data-nav-view="history">
+          <span>Riwayat</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- ==================== VIEW 2: LAYAR UTAMA UJIAN (2 KOLOM CAT BKN) ==================== -->
+    <section id="view-exam" class="view">
+      <header class="exam-header">
+        <div class="exam-header-inner">
+          <div class="exam-header-left">
+            <div class="exam-logo-dot" aria-hidden="true">CAT</div>
+            <div class="exam-title-wrap">
+              <div class="exam-title">Simulasi CAT SKD CPNS &mdash; BKN</div>
+              <div class="exam-participant" id="exam-participant-label">Peserta: Peserta Simulasi</div>
+            </div>
+          </div>
+
+          <div class="exam-header-center">
+            <span class="active-subtest-label">Subtes Aktif:</span>
+            <span id="exam-active-subtest-badge" class="subtest-indicator indicator-twk">TWK &mdash; Tes Wawasan Kebangsaan</span>
+          </div>
+
+          <div class="exam-header-right">
+            <div id="exam-timer-box" class="timer-box" aria-live="polite" title="Sisa Waktu Ujian">
+              <span class="timer-label">Sisa Waktu</span>
+              <span id="exam-timer-text" class="timer-value">100:00</span>
+            </div>
+            <button type="button" id="btn-finish-exam" class="btn btn-danger btn-finish">
+              Selesai Ujian
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Mobile Quick Toggle Bar -->
+      <div class="mobile-nav-strip">
+        <span id="mobile-progress-summary">Dijawab: 0 / 110</span>
+        <button type="button" id="btn-toggle-mobile-grid" class="btn btn-sm btn-outline">
+          Daftar Nomor Soal
+        </button>
+      </div>
+
+      <main class="exam-layout">
+        <!-- KOLOM KIRI (~70%): AREA SOAL -->
+        <div class="exam-question-col">
+          <div class="question-card">
+            <div class="question-card-header">
+              <div class="question-meta-left">
+                <span id="q-number-badge" class="q-number-badge">Soal No. 1 / 110</span>
+                <span id="q-category-pill" class="pill pill-twk">TWK</span>
+                <span id="q-topic-pill" class="topic-pill">Pancasila</span>
+              </div>
+              <div class="question-meta-right">
+                <span id="q-pacing-pill" class="pacing-pill pacing-neutral" title="Akumulasi durasi pengerjaan pada nomor soal ini">
+                  <span id="q-pacing-label" class="pacing-label">Durasi soal</span>
+                  <strong id="q-pacing-time" class="pacing-time">00:00</strong>
+                </span>
+                <span id="q-status-pill" class="status-pill status-empty">Belum Dijawab</span>
+              </div>
+            </div>
+
+            <div class="question-body">
+              <div id="q-text-container" class="q-text"></div>
+              <div id="q-media-container" class="q-media hidden"></div>
+            </div>
+
+            <div class="options-list" id="options-list" role="radiogroup" aria-label="Pilihan Jawaban">
+              <!-- Diisi dinamis oleh app.js -->
+            </div>
+
+            <div class="question-footer-nav">
+              <div class="nav-group-left">
+                <button type="button" id="btn-prev-question" class="btn btn-outline">
+                  &larr; Sebelumnya
+                </button>
+                <button type="button" id="btn-flag-question" class="btn btn-flag" aria-pressed="false">
+                  <span class="flag-dot" aria-hidden="true"></span>
+                  Ragu-ragu
+                </button>
+                <button type="button" id="btn-clear-answer" class="btn btn-ghost">
+                  Hapus Pilihan
+                </button>
+              </div>
+              <div class="nav-group-right">
+                <button type="button" id="btn-next-question" class="btn btn-primary">
+                  Simpan &amp; Selanjutnya &rarr;
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- KOLOM KANAN (~30%): PANEL NAVIGASI NOMOR 1–110 -->
+        <aside id="exam-nav-col" class="exam-nav-col" aria-label="Panel Navigasi Nomor Soal">
+          <div class="nav-panel-card">
+            <div class="nav-panel-header">
+              <h2>Navigasi Nomor Soal</h2>
+              <button type="button" id="btn-close-mobile-grid" class="btn-icon-close mobile-only" aria-label="Tutup Panel">&times;</button>
+            </div>
+
+            <div class="nav-stats-bar">
+              <div class="nav-stat stat-answered">
+                <span class="stat-num" id="stat-answered-count">0</span>
+                <span class="stat-lbl">Dijawab</span>
+              </div>
+              <div class="nav-stat stat-unanswered">
+                <span class="stat-num" id="stat-unanswered-count">110</span>
+                <span class="stat-lbl">Belum</span>
+              </div>
+              <div class="nav-stat stat-flagged">
+                <span class="stat-num" id="stat-flagged-count">0</span>
+                <span class="stat-lbl">Ragu-ragu</span>
+              </div>
+            </div>
+
+            <div class="nav-legend">
+              <span><i class="legend-box lg-empty"></i> Belum</span>
+              <span><i class="legend-box lg-answered"></i> Dijawab</span>
+              <span><i class="legend-box lg-flagged"></i> Ragu-ragu</span>
+              <span><i class="legend-box lg-active"></i> Aktif</span>
+            </div>
+
+            <div id="question-grid-container" class="question-grid-scroll">
+              <!-- Seksi TWK 1-30, TIU 31-65, TKP 66-110 dirender oleh app.js -->
+            </div>
+          </div>
+        </aside>
+      </main>
+    </section>
+
+    <!-- ==================== VIEW 3: HALAMAN HASIL & SKOR AKHIR ==================== -->
+    <section id="view-results" class="view">
+      <header class="subview-topbar">
+        <div class="container home-topbar-inner">
+          <div class="brand">
+            <div>
+              <span class="brand-title subview-title" id="result-tryout-title">Hasil Simulasi CAT SKD CPNS</span>
+              <span class="brand-sub subview-sub" id="result-participant-sub">Peserta: Peserta Simulasi</span>
+            </div>
+          </div>
+          <div class="result-top-actions">
+            <button type="button" id="btn-result-history" class="btn btn-surface btn-pill">Riwayat Try Out</button>
+            <button type="button" id="btn-result-home" class="btn btn-dark btn-pill">Dashboard</button>
+          </div>
+        </div>
+      </header>
+
+      <main class="container results-main">
+        <div id="result-history-notice" class="history-view-banner hidden">
+          <div>
+            <strong>Mode Riwayat Try Out:</strong>
+            <span id="result-history-notice-text"></span>
+          </div>
+          <button type="button" id="btn-result-back-history" class="btn btn-sm btn-surface btn-pill">Kembali ke Riwayat</button>
+        </div>
+
+        <div id="result-timeout-alert" class="timeout-alert hidden">
+          Waktu ujian telah habis (00:00). Jawaban Anda telah disimpan dan dinilai secara otomatis.
+        </div>
+
+        <!-- Ringkasan Skor Utama -->
+        <div class="dash-card result-hero-card">
+          <div class="result-hero-left">
+            <span class="eyebrow">Total Skor Akhir SKD</span>
+            <div class="total-score-display">
+              <span id="res-total-score" class="total-score-num">0</span>
+              <span class="total-score-max">/ 550</span>
+            </div>
+            <div id="res-overall-badge" class="passing-badge badge-fail">
+              Belum Memenuhi Passing Grade
+            </div>
+            <p id="res-overall-note" class="muted-text"></p>
+          </div>
+
+          <div class="result-hero-right">
+            <div class="time-stats-grid">
+              <div class="time-stat-box">
+                <span class="time-stat-label">Total Waktu Digunakan</span>
+                <strong id="res-time-used" class="time-stat-val">0 menit</strong>
+              </div>
+              <div class="time-stat-box">
+                <span class="time-stat-label">Rata-rata / Soal (110 Soal)</span>
+                <strong id="res-time-avg-all" class="time-stat-val">0 detik</strong>
+              </div>
+              <div class="time-stat-box">
+                <span class="time-stat-label">Rata-rata / Soal Terjawab</span>
+                <strong id="res-time-avg-ans" class="time-stat-val">0 detik</strong>
+              </div>
+              <div class="time-stat-box">
+                <span class="time-stat-label">Soal Terjawab / Kosong</span>
+                <strong id="res-answered-summary" class="time-stat-val">0 / 110</strong>
+              </div>
+            </div>
+            <div class="result-cta-row">
+              <button type="button" id="btn-go-review" class="btn btn-dark btn-lg btn-pill">
+                Review &amp; Pembahasan Soal
+              </button>
+              <button type="button" id="btn-retake-exam" class="btn btn-surface btn-lg btn-pill">
+                Ulangi Ujian
+              </button>
+              <button type="button" id="btn-result-cta-history" class="btn btn-surface btn-lg btn-pill">
+                Riwayat Try Out
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Kartu Rincian per Subtes -->
+        <div class="subtest-results-grid" id="subtest-results-grid">
+          <!-- Dirender dinamis oleh app.js -->
+        </div>
+
+        <!-- Evaluasi Per-Question Pacing Guard -->
+        <section id="pacing-guard-card" class="dash-card pacing-eval-card" aria-label="Evaluasi Kecepatan Per Soal">
+          <div class="pacing-eval-header">
+            <div>
+              <span class="eyebrow">Per-Question Pacing Guard</span>
+              <h2>Evaluasi Kecepatan Pengerjaan Soal</h2>
+            </div>
+            <span id="pacing-eval-caption" class="muted-text" style="margin:0;"></span>
+          </div>
+
+          <div id="pacing-legacy-note" class="pacing-legacy-note hidden">
+            Data durasi per soal belum tersedia untuk riwayat yang dikerjakan sebelum pembaruan Pacing Guard.
+          </div>
+
+          <div id="pacing-eval-body">
+            <div class="pacing-summary-grid">
+              <div class="pacing-cat-card pacing-cat-fast" data-pacing-card="fast">
+                <div class="pacing-cat-top">
+                  <span class="pacing-cat-badge badge-fast">Tercepat (&le; 30 dtk)</span>
+                  <strong id="pacing-count-fast" class="pacing-cat-num">0 soal</strong>
+                </div>
+                <p class="pacing-cat-desc">Selesai cepat &mdash; jaga ketelitian membaca soal.</p>
+                <span id="pacing-fast-note" class="pacing-cat-sub hidden"></span>
+              </div>
+
+              <div class="pacing-cat-card pacing-cat-normal" data-pacing-card="normal">
+                <div class="pacing-cat-top">
+                  <span class="pacing-cat-badge badge-normal">Normal (31&ndash;90 dtk)</span>
+                  <strong id="pacing-count-normal" class="pacing-cat-num">0 soal</strong>
+                </div>
+                <p class="pacing-cat-desc">Ritme aman sesuai alokasi waktu SKD.</p>
+              </div>
+
+              <div class="pacing-cat-card pacing-cat-slow" data-pacing-card="slow">
+                <div class="pacing-cat-top">
+                  <span class="pacing-cat-badge badge-slow">Terlama (&gt; 90 dtk)</span>
+                  <strong id="pacing-count-slow" class="pacing-cat-num">0 soal</strong>
+                </div>
+                <p class="pacing-cat-desc">Melewati 90 detik &mdash; evaluasi soal yang membuat hitungan tertahan.</p>
+              </div>
+            </div>
+
+            <div class="pacing-filter-bar">
+              <div class="pacing-tabs" role="tablist" aria-label="Filter kategori kecepatan soal">
+                <button type="button" class="pacing-tab-btn active" data-pacing-filter="slow">
+                  Terlama (<span id="pacing-tab-count-slow">0</span>)
+                </button>
+                <button type="button" class="pacing-tab-btn" data-pacing-filter="normal">
+                  Normal (<span id="pacing-tab-count-normal">0</span>)
+                </button>
+                <button type="button" class="pacing-tab-btn" data-pacing-filter="fast">
+                  Tercepat (<span id="pacing-tab-count-fast">0</span>)
+                </button>
+              </div>
+              <span id="pacing-filter-meta" class="muted-text" style="margin:0;font-size:13px;"></span>
+            </div>
+
+            <div id="pacing-empty-note" class="pacing-empty-note hidden">
+              Tidak ada soal pada kategori ini.
+            </div>
+
+            <div id="pacing-table-wrap" class="pacing-table-wrap">
+              <table class="pacing-table">
+                <thead>
+                  <tr>
+                    <th>Nomor Soal</th>
+                    <th>Kategori</th>
+                    <th>Durasi</th>
+                    <th>Status</th>
+                    <th>Tindakan</th>
+                  </tr>
+                </thead>
+                <tbody id="pacing-table-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </section>
+
+    <!-- ==================== VIEW 4: HALAMAN REVIEW & PEMBAHASAN ==================== -->
+    <section id="view-review" class="view">
+      <header class="subview-topbar sticky-topbar">
+        <div class="container home-topbar-inner">
+          <div class="brand">
+            <div>
+              <span class="brand-title subview-title">Review &amp; Pembahasan Soal</span>
+              <span class="brand-sub subview-sub" id="review-score-summary">Skor Total: 0 / 550</span>
+            </div>
+          </div>
+          <div class="review-header-actions">
+            <button type="button" id="btn-review-back-results" class="btn btn-surface btn-pill">Kembali ke Hasil</button>
+            <button type="button" id="btn-review-retake" class="btn btn-dark btn-pill">Ulangi Ujian</button>
+          </div>
+        </div>
+      </header>
+
+      <main class="container review-main">
+        <!-- Bar Filter Review -->
+        <div class="dash-card review-filter-card">
+          <div class="filter-row">
+            <div class="filter-group">
+              <label for="filter-subtest">Filter Subtes</label>
+              <select id="filter-subtest" class="select-input">
+                <option value="ALL">Semua Subtes (1&ndash;110)</option>
+                <option value="TWK">TWK &mdash; Tes Wawasan Kebangsaan (1&ndash;30)</option>
+                <option value="TIU">TIU &mdash; Tes Intelegensia Umum (31&ndash;65)</option>
+                <option value="TKP">TKP &mdash; Tes Karakteristik Pribadi (66&ndash;110)</option>
+              </select>
+            </div>
+
+            <div class="filter-group">
+              <label for="filter-condition">Filter Status Jawaban</label>
+              <select id="filter-condition" class="select-input">
+                <option value="ALL">Semua Soal</option>
+                <option value="WRONG_OR_LOW">Hanya Salah / Skor Rendah (&lt;5)</option>
+                <option value="UNANSWERED">Belum Dijawab (Kosong)</option>
+                <option value="FLAGGED">Ditandai Ragu-ragu</option>
+              </select>
+            </div>
+
+            <div class="filter-group filter-jump">
+              <label for="filter-jump-num">Lompat ke Nomor</label>
+              <div class="jump-input-wrap">
+                <input type="number" id="filter-jump-num" class="text-input" min="1" max="110" placeholder="1&ndash;110" />
+                <button type="button" id="btn-review-jump" class="btn btn-dark">Buka</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="filter-summary-line">
+            <span id="review-filter-count">Menampilkan 110 dari 110 soal</span>
+            <button type="button" id="btn-reset-review-filters" class="btn btn-ghost btn-sm">Reset Filter</button>
+          </div>
+        </div>
+
+        <!-- Daftar Soal & Pembahasan -->
+        <div id="review-list-container" class="review-list">
+          <!-- Dirender dinamis oleh app.js -->
+        </div>
+      </main>
+    </section>
+
+    <!-- ==================== MODAL 1: KONFIRMASI SELESAI UJIAN ==================== -->
+    <div id="modal-finish" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-finish-title">
+      <div class="modal-dialog">
+        <div class="modal-header">
+          <h3 id="modal-finish-title">Konfirmasi Selesai Ujian</h3>
+          <button type="button" class="btn-icon-close" data-close-modal="modal-finish" aria-label="Tutup">&times;</button>
+        </div>
+        <div class="modal-body">
+          <p>Apakah Anda yakin ingin mengakhiri simulasi ujian sekarang? Setelah selesai, Anda tidak dapat mengubah jawaban lagi.</p>
+          <div class="finish-summary-boxes">
+            <div class="finish-box box-green">
+              <span id="modal-finish-answered">0</span>
+              <small>Sudah Dijawab</small>
+            </div>
+            <div class="finish-box box-gray">
+              <span id="modal-finish-unanswered">110</span>
+              <small>Belum Dijawab</small>
+            </div>
+            <div class="finish-box box-amber">
+              <span id="modal-finish-flagged">0</span>
+              <small>Ragu-ragu</small>
+            </div>
+          </div>
+          <p id="modal-finish-warning" class="warning-text hidden"></p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close-modal="modal-finish">Kembali Mengerjakan</button>
+          <button type="button" id="btn-confirm-finish" class="btn btn-danger">Ya, Selesai &amp; Hitung Skor</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL 2: KELOLA / IMPOR BANK SOAL ==================== -->
+    <div id="modal-bank" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-bank-title">
+      <div class="modal-dialog modal-lg">
+        <div class="modal-header">
+          <h3 id="modal-bank-title">Kelola &amp; Impor Bank Soal Mandiri</h3>
+          <button type="button" class="btn-icon-close" data-close-modal="modal-bank" aria-label="Tutup">&times;</button>
+        </div>
+
+        <div class="modal-body">
+          <div class="tabs-bar" role="tablist">
+            <button type="button" class="tab-btn active" data-bank-tab="tab-paste">Paste Teks Terstruktur</button>
+            <button type="button" class="tab-btn" data-bank-tab="tab-file">Upload JSON / CSV</button>
+            <button type="button" class="tab-btn" data-bank-tab="tab-manual">Tambah 1 Soal &amp; Daftar</button>
+          </div>
+
+          <div id="bank-feedback" class="feedback-banner hidden"></div>
+
+          <!-- TAB 1: PASTE TEKS TERSTRUKTUR -->
+          <div id="tab-paste" class="tab-panel active">
+            <p class="muted-text">
+              Tempel soal dari buku latihan atau catatan dengan format sederhana di bawah ini. Pisahkan antar soal dengan baris <code>---</code>.
+              Jika jumlah soal yang diimpor kurang dari 110, slot sisanya otomatis dilengkapi bank soal bawaan agar simulasi tetap 110 soal.
+            </p>
+            <div class="template-toolbar">
+              <button type="button" id="btn-load-sample-text" class="btn btn-sm btn-outline">Muat Contoh Format Teks</button>
+              <button type="button" id="btn-download-txt-template" class="btn btn-sm btn-ghost">Unduh Template (.txt)</button>
+            </div>
+            <textarea id="textarea-import-text" class="code-textarea" rows="11" placeholder="[TWK] - Pancasila&#10;Soal: Tulis pertanyaan di sini...&#10;A. Pilihan A&#10;B. Pilihan B&#10;C. Pilihan C&#10;D. Pilihan D&#10;E. Pilihan E&#10;Kunci: B&#10;Pembahasan: Tulis pembahasan di sini...&#10;---&#10;[TKP] - Pelayanan Publik&#10;Soal: Tulis kasus TKP...&#10;A. ...&#10;B. ...&#10;C. ...&#10;D. ...&#10;E. ...&#10;Bobot: A=2, B=5, C=3, D=4, E=1&#10;Pembahasan: ..."></textarea>
+            <div class="tab-action-row">
+              <button type="button" id="btn-import-text" class="btn btn-dark btn-pill">Impor Teks ke Bank Soal</button>
+            </div>
+          </div>
+
+          <!-- TAB 2: UPLOAD JSON / CSV -->
+          <div id="tab-file" class="tab-panel">
+            <p class="muted-text">
+              Pilih file berformat <strong>.json</strong> atau <strong>.csv</strong> dari komputer Anda, atau tempel langsung isi JSON/CSV ke kotak di bawah.
+            </p>
+            <div class="template-toolbar">
+              <button type="button" id="btn-download-json-template" class="btn btn-sm btn-outline">Unduh Template JSON</button>
+              <button type="button" id="btn-download-csv-template" class="btn btn-sm btn-outline">Unduh Template CSV</button>
+              <button type="button" id="btn-load-sample-json" class="btn btn-sm btn-ghost">Muat Contoh JSON</button>
+              <button type="button" id="btn-load-sample-csv" class="btn btn-sm btn-ghost">Muat Contoh CSV</button>
+            </div>
+
+            <div class="file-upload-box">
+              <label for="input-file-import" class="file-upload-label">
+                <strong>Pilih File (.json atau .csv)</strong>
+                <span id="selected-file-name">Belum ada file dipilih</span>
+              </label>
+              <input type="file" id="input-file-import" accept=".json,.csv,.txt" />
+            </div>
+
+            <div class="form-group">
+              <label for="textarea-import-raw">Atau Paste Isi JSON / CSV Langsung:</label>
+              <textarea id="textarea-import-raw" class="code-textarea" rows="8" placeholder='[{"category":"TWK","question":"...","options":{"A":"...","B":"...","C":"...","D":"...","E":"..."},"correctAnswer":"A","explanation":"..."}]'></textarea>
+            </div>
+            <div class="tab-action-row">
+              <button type="button" id="btn-import-raw" class="btn btn-dark btn-pill">Proses &amp; Impor JSON / CSV</button>
+            </div>
+          </div>
+
+          <!-- TAB 3: TAMBAH MANUAL & DAFTAR -->
+          <div id="tab-manual" class="tab-panel">
+            <form id="form-add-single" class="manual-form">
+              <div class="manual-grid-2">
+                <div class="form-group">
+                  <label for="manual-cat">Subtes</label>
+                  <select id="manual-cat" class="select-input">
+                    <option value="TWK">TWK (Nomor 1&ndash;30)</option>
+                    <option value="TIU">TIU (Nomor 31&ndash;65)</option>
+                    <option value="TKP">TKP (Nomor 66&ndash;110)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="manual-topic">Topik / Materi</label>
+                  <input type="text" id="manual-topic" class="text-input" placeholder="Misal: UUD 1945 / Deret Angka" />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="manual-question">Pertanyaan</label>
+                <textarea id="manual-question" class="text-input" rows="3" required placeholder="Tulis pertanyaan di sini..."></textarea>
+              </div>
+
+              <div class="manual-options-grid">
+                <div class="form-group"><label for="manual-opt-a">Opsi A</label><input type="text" id="manual-opt-a" class="text-input" required /></div>
+                <div class="form-group"><label for="manual-opt-b">Opsi B</label><input type="text" id="manual-opt-b" class="text-input" required /></div>
+                <div class="form-group"><label for="manual-opt-c">Opsi C</label><input type="text" id="manual-opt-c" class="text-input" required /></div>
+                <div class="form-group"><label for="manual-opt-d">Opsi D</label><input type="text" id="manual-opt-d" class="text-input" required /></div>
+                <div class="form-group"><label for="manual-opt-e">Opsi E</label><input type="text" id="manual-opt-e" class="text-input" required /></div>
+              </div>
+
+              <div id="manual-key-group" class="form-group">
+                <label for="manual-correct">Kunci Jawaban Benar (TWK / TIU)</label>
+                <select id="manual-correct" class="select-input">
+                  <option value="A">A</option>
+                  <option value="B">B</option>
+                  <option value="C">C</option>
+                  <option value="D">D</option>
+                  <option value="E">E</option>
+                </select>
+              </div>
+
+              <div id="manual-tkp-group" class="form-group hidden">
+                <label for="manual-tkp-scores">Bobot Skor TKP (A sampai E, masing-masing 1&ndash;5)</label>
+                <input type="text" id="manual-tkp-scores" class="text-input" value="A=5, B=4, C=3, D=2, E=1" />
+              </div>
+
+              <div class="form-group">
+                <label for="manual-explanation">Pembahasan</label>
+                <textarea id="manual-explanation" class="text-input" rows="2" placeholder="Penjelasan jawaban..."></textarea>
+              </div>
+
+              <button type="submit" class="btn btn-dark btn-pill">Tambahkan Soal ke Paket</button>
+            </form>
+
+            <hr class="divider" />
+            <div class="custom-list-header">
+              <h4>Soal Kustom Tersimpan (<span id="custom-list-count">0</span>)</h4>
+              <button type="button" id="btn-clear-custom-in-modal" class="btn btn-sm btn-outline-danger">Hapus Semua Soal Kustom</button>
+            </div>
+            <div id="custom-questions-preview" class="custom-preview-list"></div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-surface btn-pill" data-close-modal="modal-bank">Tutup &amp; Simpan</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL 3: KONFIRMASI HAPUS RIWAYAT ==================== -->
+    <div id="modal-delete-history" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-delete-history-title">
+      <div class="modal-dialog">
+        <div class="modal-header">
+          <h3 id="modal-delete-history-title">Hapus Riwayat Try Out</h3>
+          <button type="button" class="btn-icon-close" data-close-modal="modal-delete-history" aria-label="Tutup">&times;</button>
+        </div>
+        <div class="modal-body">
+          <p id="modal-delete-history-desc">Apakah Anda yakin ingin menghapus riwayat ini?</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close-modal="modal-delete-history">Batal</button>
+          <button type="button" id="btn-confirm-delete-history" class="btn btn-danger">Ya, Hapus</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL 4: TARGET TANGGAL UJIAN & MOTIVASI ==================== -->
+    <div id="modal-target-countdown" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-target-title">
+      <div class="modal-dialog">
+        <div class="modal-header">
+          <h3 id="modal-target-title">Target Tanggal Ujian SKD &amp; Motivasi</h3>
+          <button type="button" class="btn-icon-close" data-close-modal="modal-target-countdown" aria-label="Tutup">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div id="countdown-modal-status" class="countdown-modal-status hidden">
+            <div class="countdown-modal-days" id="countdown-modal-days">H-0</div>
+            <div class="countdown-modal-date" id="countdown-modal-date">-</div>
+            <blockquote id="countdown-quote-text" class="motivation-quote"></blockquote>
+            <button type="button" id="btn-shuffle-quote" class="btn btn-sm btn-surface btn-pill">Ganti Kutipan Motivasi</button>
+          </div>
+
+          <form id="form-exam-target" class="manual-form">
+            <div class="form-group">
+              <label for="input-target-date">Atur Target Tanggal Ujian SKD</label>
+              <input type="date" id="input-target-date" class="text-input" required />
+            </div>
+            <div class="form-group">
+              <label for="input-target-agency">Instansi / Formasi Target (Opsional)</label>
+              <input type="text" id="input-target-agency" class="text-input" placeholder="Contoh: Kemenkeu — Analis Anggaran" maxlength="80" />
+            </div>
+            <div class="modal-inline-actions">
+              <button type="submit" id="btn-save-target" class="btn btn-dark btn-pill">Simpan Target</button>
+              <button type="button" id="btn-clear-target" class="btn btn-outline-danger btn-pill hidden">Hapus Target</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL 5: AGENDA JADWAL BELAJAR ==================== -->
+    <div id="modal-schedule" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-schedule-title">
+      <div class="modal-dialog">
+        <div class="modal-header">
+          <h3 id="modal-schedule-title">Atur Agenda Belajar Mingguan</h3>
+          <button type="button" class="btn-icon-close" data-close-modal="modal-schedule" aria-label="Tutup">&times;</button>
+        </div>
+        <form id="form-schedule-item">
+          <div class="modal-body">
+            <input type="hidden" id="schedule-edit-id" value="" />
+            <div class="manual-grid-2">
+              <div class="form-group">
+                <label for="schedule-track">Fokus Subtes</label>
+                <select id="schedule-track" class="select-input">
+                  <option value="TWK">TWK</option>
+                  <option value="TIU">TIU</option>
+                  <option value="TKP">TKP</option>
+                  <option value="TO">Try Out</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="schedule-day">Hari</label>
+                <select id="schedule-day" class="select-input">
+                  <option value="0">Senin</option>
+                  <option value="1">Selasa</option>
+                  <option value="2">Rabu</option>
+                  <option value="3">Kamis</option>
+                  <option value="4">Jumat</option>
+                  <option value="5">Sabtu</option>
+                  <option value="6">Minggu</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="schedule-title">Judul Agenda</label>
+              <input type="text" id="schedule-title" class="text-input" required placeholder="Misal: Review TIU >90 dtk" maxlength="36" />
+            </div>
+            <div class="manual-grid-2">
+              <div class="form-group">
+                <label for="schedule-status">Status</label>
+                <select id="schedule-status" class="select-input">
+                  <option value="Terjadwal">Terjadwal</option>
+                  <option value="Aktif">Aktif</option>
+                  <option value="Selesai">Selesai</option>
+                  <option value="Rutin">Rutin</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="schedule-span">Durasi Kolom</label>
+                <select id="schedule-span" class="select-input">
+                  <option value="1">1 Hari</option>
+                  <option value="2" selected>2 Hari</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" id="btn-delete-schedule" class="btn btn-outline-danger btn-pill hidden">Hapus</button>
+            <button type="button" class="btn btn-surface btn-pill" data-close-modal="modal-schedule">Batal</button>
+            <button type="submit" class="btn btn-dark btn-pill">Simpan Agenda</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL 6: PENCARIAN CEPAT ==================== -->
+    <div id="modal-quick-search" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-search-title">
+      <div class="modal-dialog">
+        <div class="modal-header">
+          <h3 id="modal-search-title">Pencarian Cepat</h3>
+          <button type="button" class="btn-icon-close" data-close-modal="modal-quick-search" aria-label="Tutup">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="input-quick-search">Cari Riwayat Try Out, Materi PDF, atau Menu</label>
+            <input type="search" id="input-quick-search" class="text-input" placeholder="Ketik kata kunci: TO CAT, TWK, PDF..." />
+          </div>
+          <div id="quick-search-results" class="quick-search-results"></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script defer src="js/storage.js"></script>
+  <script defer src="js/scoring.js"></script>
+  <script defer src="js/default-questions.js"></script>
+  <script defer src="js/parser.js"></script>
+  <script defer src="js/pdf-store.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>

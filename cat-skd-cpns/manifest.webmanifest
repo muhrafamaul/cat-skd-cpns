@@ -1,0 +1,10 @@
+{
+  "name": "Simulasi CAT SKD CPNS BKN",
+  "short_name": "CAT CPNS",
+  "description": "Aplikasi simulasi ujian CAT SKD CPNS dengan Per-Question Pacing Guard, Riwayat Try Out, Exam Countdown, dan Pustaka Materi PDF offline.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#F5F6F8",
+  "theme_color": "#18181B",
+  "lang": "id"
+}
